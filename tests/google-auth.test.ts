@@ -164,6 +164,67 @@ describe('POST /auth/google', () => {
     });
   });
 
+  describe('one email is one account, with both ways to log in', () => {
+    const password = 'my-password-1';
+    const login = (email: string, role: string) =>
+      request(app).post(`${API}/auth/login`).send({ email, password, role });
+    const me = (token: string) => request(app).get(`${API}/auth/me`).set('Authorization', `Bearer ${token}`);
+
+    function signup(role: 'worker' | 'employer', email: string) {
+      const phone = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+      return request(app)
+        .post(`${API}/auth/signup/${role}`)
+        .send({
+          name: 'Suresh Nayak',
+          email,
+          password,
+          ...(role === 'worker' ? { phone } : { companyName: 'Utkal Works' }),
+        });
+    }
+
+    it.each(['worker', 'employer'] as const)(
+      '%s: made with a password, then Google: same account, the password and devices still work',
+      async (role) => {
+        const { person, token } = googlePerson();
+        const made = await signup(role, person.email.toUpperCase()).expect(201);
+
+        // Also from the sign-up screen (no company name needed again), and more than once.
+        for (let i = 0; i < 2; i++) {
+          const res = await google({ idToken: token, role }).expect(200);
+          expect(res.body.user).toMatchObject({ id: made.body.user.id, hasPassword: true, hasGoogle: true });
+        }
+        expect((await login(person.email, role).expect(200)).body.user.id).toBe(made.body.user.id);
+        await me(made.body.token).expect(200);
+        expect(await prisma.user.count({ where: { email: person.email } })).toBe(1);
+      },
+    );
+
+    it.each(['worker', 'employer'] as const)(
+      '%s: made with Google, then a password is set: same account, Google still works',
+      async (role) => {
+        const { person, token } = googlePerson();
+        const made = await google({ idToken: token, role, companyName: 'Utkal Works' }).expect(201);
+        expect((await login(person.email, role).expect(401)).body.code).toBe('USE_GOOGLE');
+
+        const phone = await google({ idToken: token, role }).expect(200);
+        await request(app)
+          .post(`${API}/auth/password/change`)
+          .set('Authorization', `Bearer ${made.body.token}`)
+          .send({ next: password })
+          .expect(200);
+
+        expect((await login(person.email, role).expect(200)).body.user.id).toBe(made.body.user.id);
+        expect((await google({ idToken: token, role }).expect(200)).body.user.id).toBe(made.body.user.id);
+        await me(made.body.token).expect(200);
+        await me(phone.body.token).expect(200); // the other device stays logged in
+
+        // Filling the sign-up form again never makes a second account.
+        expect((await signup(role, person.email).expect(409)).body.message).toContain('Please log in');
+        expect(await prisma.user.count({ where: { email: person.email } })).toBe(1);
+      },
+    );
+  });
+
   describe('refuses', () => {
     it('the wrong tab: a worker account on "I’m hiring", and the other way round', async () => {
       const { token } = googlePerson();

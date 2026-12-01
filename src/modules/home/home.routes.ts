@@ -7,6 +7,7 @@ workerHomeRouter.get('/summary', home.workerHome);
 
 export const employerHomeRouter = Router();
 employerHomeRouter.get('/summary', home.employerHome);
+employerHomeRouter.get('/analytics', home.employerNumbers);
 
 export const adminHomeRouter = Router();
 adminHomeRouter.get('/summary', home.adminHome);

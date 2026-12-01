@@ -54,12 +54,13 @@ export async function loginWithPassword({ email, password, role }: LoginInput, m
 
 /**
  * Change the password, or set a first one on an account made with Google.
- * Every other device is logged out; this one stays logged in.
+ * Changing it logs out every other device; this one stays logged in. Setting a first one only
+ * adds a second way to log in, so no device is logged out.
  */
 export async function changePassword(user: User, sessionId: string, { current, next }: ChangePasswordInput) {
   if (user.passwordHash && !(current && (await verifyPassword(current, user.passwordHash)))) {
     throw invalid('Your current password is not right.', 'WRONG_PASSWORD');
   }
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  await revokeOtherSessions(user.id, sessionId);
+  if (user.passwordHash) await revokeOtherSessions(user.id, sessionId);
 }

@@ -65,6 +65,53 @@ describe('POST /me/delete', () => {
     expect((await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).status).toBe('blocked');
   });
 
+  describe('a company with two HR users', () => {
+    async function twoHr() {
+      const { company, user } = await createEmployer({ verification: 'approved' });
+      await prisma.user.update({ where: { id: user.id }, data: { status: 'active' } });
+      const second = await prisma.user.create({
+        data: {
+          role: 'employer',
+          name: 'Second HR',
+          email: `second-${user.email}`,
+          companyId: company.id,
+          settings: { create: {} },
+        },
+      });
+      const job = await createJobInDb(company.id);
+      const state = async () => ({
+        job: (await prisma.job.findUniqueOrThrow({ where: { id: job.id } })).status,
+        company: (await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).status,
+      });
+      return { first: await authHeader(user), second: await authHeader(second), secondId: second.id, state };
+    }
+
+    it('one leaves: jobs stay open; the last one leaves: they close', async () => {
+      const { first, second, state } = await twoHr();
+      const before = await state();
+      await remove(first).expect(200);
+      expect(await state()).toEqual(before);
+      await request(app).get(`${API}/employer/jobs`).set(second).expect(200);
+
+      await remove(second).expect(200);
+      expect(await state()).toEqual({ job: 'closed', company: 'blocked' });
+    });
+
+    it('a blocked colleague does not keep the company open', async () => {
+      const { first, secondId, state } = await twoHr();
+      await prisma.user.update({ where: { id: secondId }, data: { status: 'blocked' } });
+      await remove(first).expect(200);
+      expect(await state()).toEqual({ job: 'closed', company: 'blocked' });
+    });
+
+    it('both leave at the same moment: jobs close', async () => {
+      const { first, second, state } = await twoHr();
+      const results = await Promise.all([remove(first), remove(second)]);
+      expect(results.map((res) => res.status)).toEqual([200, 200]);
+      expect(await state()).toEqual({ job: 'closed', company: 'blocked' });
+    });
+  });
+
   it('admins cannot delete themselves here', async () => {
     const res = await remove(await authHeader(await adminUser()));
     expect(res.status).toBe(403);

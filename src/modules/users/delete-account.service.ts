@@ -63,20 +63,22 @@ async function eraseWorkerData(tx: Db, userId: string): Promise<string[]> {
   return [...documents.map((doc) => doc.storageKey), ...(profile?.photoKey ? [profile.photoKey] : [])];
 }
 
-/** Employer: the company's open jobs close; with no other HR user left, the company is hidden too. */
+/** Employer: the last HR user leaving closes the open jobs and hides the company. With other HR users it goes on. */
 async function closeEmployerData(tx: Db, user: User) {
   if (!user.companyId) return;
-  await tx.job.updateMany({
-    where: { companyId: user.companyId, status: 'active' },
-    data: { status: 'closed' },
-  });
+  // Two HR users leaving at the same moment: one waits for the other, so the last one is noticed.
+  await tx.$queryRaw`SELECT 1 FROM "companies" WHERE "id" = ${user.companyId}::uuid FOR UPDATE`;
 
   const otherHr = await tx.user.count({
     where: { companyId: user.companyId, id: { not: user.id }, deletedAt: null, status: { not: 'blocked' } },
   });
-  if (otherHr === 0) {
-    await tx.company.update({ where: { id: user.companyId }, data: { status: 'blocked' } });
-  }
+  if (otherHr > 0) return;
+
+  await tx.job.updateMany({
+    where: { companyId: user.companyId, status: 'active' },
+    data: { status: 'closed' },
+  });
+  await tx.company.update({ where: { id: user.companyId }, data: { status: 'blocked' } });
 }
 
 /**

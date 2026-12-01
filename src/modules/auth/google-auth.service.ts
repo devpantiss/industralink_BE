@@ -19,7 +19,8 @@ export function setGoogleVerifier(next: GoogleVerifier | null) {
 
 /**
  * "Sign in with Google" and "Sign up with Google" (one endpoint, for workers and HR).
- * - Known person: logs in. An account with the same email gets Google linked to it.
+ * - Known person: logs in. One email is one account: if it was made with a password, Google is
+ *   linked to it, and the password and the other devices keep working.
  * - New person: the account is created. A worker needs nothing more (Google has confirmed
  *   the email; the mobile number comes in the welcome steps). HR also gives a company name.
  */
