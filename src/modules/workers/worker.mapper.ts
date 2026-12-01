@@ -20,6 +20,7 @@ export function toWorkerProfileDto(profile: WorkerProfileRecord) {
     phone: toNationalPhone(profile.user.phone) ?? '',
     email: orUndefined(profile.user.email),
     trade: orUndefined(profile.trade),
+    customTrade: orUndefined(profile.customTrade),
     experience: orUndefined(profile.experience),
     qualifications: profile.qualifications,
     licences: profile.licences,

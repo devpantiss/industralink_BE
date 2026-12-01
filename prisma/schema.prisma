@@ -239,6 +239,7 @@ model UserSettings {
 model WorkerProfile {
   userId              String    @id @db.Uuid
   trade               String? /// welder | electrician | fitter | ...
+  customTrade         String? /// typed by the worker, only when trade is "other"
   experience          String? /// fresher | 1_2 | 3_5 | 5_plus
   qualifications      String[] /// e.g. ITI, 10th
   licences            String[] /// e.g. HMV, DGMS
@@ -312,7 +313,8 @@ model WorkerDocument {
 model Company {
   id              String             @id @default(uuid()) @db.Uuid
   name            String
-  sector          String? /// mining | metals | shipping | petroleum | logistics | automotive
+  sector          String? /// mining | metals | shipping | petroleum | logistics | automotive | other
+  customSector    String? /// typed by the company, only when sector is "other"
   size            String? /// e.g. 50–200
   city            String?
   state           String?

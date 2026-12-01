@@ -26,6 +26,7 @@ function textFilter(q: string): Prisma.JobWhereInput[] {
         { title: contains(word) },
         { trade: contains(word) },
         { sector: contains(word) },
+        { sector: 'other', company: { customSector: contains(word) } },
         { city: contains(word) },
         { state: contains(word) },
         { siteName: contains(word) },

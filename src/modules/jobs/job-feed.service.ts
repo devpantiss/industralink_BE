@@ -25,7 +25,11 @@ const countBy = (values: string[]) => {
  */
 export async function buildJobFeed() {
   const [jobs, verifiedEmployers] = await Promise.all([
-    prisma.job.findMany({ where: openJobWhere(), orderBy: { postedAt: 'desc' } }),
+    // The landing site has no icon for "other" yet and breaks on it, so those jobs are left out.
+    prisma.job.findMany({
+      where: { AND: [openJobWhere(), { sector: { not: 'other' } }] },
+      orderBy: { postedAt: 'desc' },
+    }),
     prisma.company.count({ where: visibleCompanyWhere }),
   ]);
 

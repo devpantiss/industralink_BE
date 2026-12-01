@@ -18,6 +18,7 @@ export async function listCompanies({ q, sector }: CompanyDirectoryFilters) {
       { name: { contains: q, mode: 'insensitive' } },
       { city: { contains: q, mode: 'insensitive' } },
       { sector: { contains: q, mode: 'insensitive' } },
+      { customSector: { contains: q, mode: 'insensitive' } },
     ];
   }
 

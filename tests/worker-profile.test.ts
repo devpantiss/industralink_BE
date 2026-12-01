@@ -158,3 +158,98 @@ describe('PATCH /worker/profile', () => {
     expect(res.body.code).toBe('BAD_TYPE');
   });
 });
+
+describe('trade "Other" with the typed work', () => {
+  const setup = async () => {
+    const user = await createWorker('Other Trade');
+    const headers = await authHeader(user);
+    const save = (body: object) => request(app).patch('/api/v1/worker/profile').set(headers).send(body);
+    return { user, save };
+  };
+  const other = (customTrade?: unknown) => ({ trade: 'other', customTrade });
+
+  it('saves the cleaned text and keeps it when other fields change', async () => {
+    const { save } = await setup();
+    expect((await save(other('  Plumber   and painter '))).body).toMatchObject(other('Plumber and painter'));
+    expect((await save({ about: 'Hello' })).body.customTrade).toBe('Plumber and painter');
+    expect((await save({ trade: 'other' })).body.customTrade).toBe('Plumber and painter');
+    expect((await save({ customTrade: 'Mason' })).body).toMatchObject(other('Mason'));
+  });
+
+  it.each([undefined, null, '', '   '])('needs the text: %j', async (text) => {
+    const { save } = await setup();
+    const res = await save(other(text));
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('CUSTOM_TRADE_NEEDED');
+  });
+
+  it('does not let the text be removed while the trade is "other"', async () => {
+    const { save } = await setup();
+    await save(other('Mason'));
+    expect((await save({ customTrade: '' })).status).toBe(422);
+  });
+
+  it.each([
+    'A',
+    'x'.repeat(51),
+    '=1+1',
+    '@mason',
+    '12345',
+    'Call 9876543210',
+    'Mason <b>',
+    'Other',
+    'others',
+    5,
+  ])('refuses %j', async (text) => {
+    const { save } = await setup();
+    expect((await save(other(text))).status).toBe(422);
+  });
+
+  it.each([
+    'AC / fridge mechanic',
+    '3D printer operator',
+    'CNC 5-axis setter',
+    'राज मिस्त्री',
+    'ରାଜମିସ୍ତ୍ରୀ',
+    'x'.repeat(50),
+  ])('accepts %s', async (text) => {
+    const { save } = await setup();
+    expect((await save(other(text))).body.customTrade).toBe(text);
+  });
+
+  it.each([
+    ['welder', 'welder'],
+    ['Machine Operator', 'machine_operator'],
+    ['crane-operator', 'crane_operator'],
+    ['Security guard', 'security'],
+  ])('a typed name from the list (%s) becomes that trade', async (text, trade) => {
+    const { save } = await setup();
+    const res = await save(other(text));
+    expect(res.body.trade).toBe(trade);
+    expect(res.body.customTrade).toBeUndefined();
+  });
+
+  it('clears the text when another trade is chosen or sent with it', async () => {
+    const { save } = await setup();
+    await save(other('Mason'));
+    expect((await save({ trade: 'fitter' })).body.customTrade).toBeUndefined();
+    expect((await save({ trade: 'fitter', customTrade: 'Mason' })).body.customTrade).toBeUndefined();
+    expect((await save({ customTrade: 'Mason' })).body.customTrade).toBeUndefined();
+    await save(other('Mason'));
+    expect((await save({ trade: '' })).body).not.toHaveProperty('customTrade');
+  });
+
+  it('an older profile with only "other" can still save, and is asked to complete it', async () => {
+    const { user, save } = await setup();
+    await prisma.workerProfile.update({
+      where: { userId: user.id },
+      data: { trade: 'other', experience: '1_2' },
+    });
+    const res = await save({ trade: 'other', about: 'Hi' });
+    expect(res.status).toBe(200);
+    const keys = (body: { completeness: { missing: { key: string }[] } }) =>
+      body.completeness.missing.map((item) => item.key);
+    expect(keys(res.body)).toContain('trade');
+    expect(keys((await save(other('Mason'))).body)).not.toContain('trade');
+  });
+});

@@ -38,6 +38,7 @@ async function eraseWorkerData(tx: Db, userId: string): Promise<string[]> {
     where: { userId },
     data: {
       trade: null,
+      customTrade: null,
       experience: null,
       qualifications: [],
       licences: [],

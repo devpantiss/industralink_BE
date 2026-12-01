@@ -9,6 +9,7 @@ import {
   optionalText,
   textList,
 } from '../../lib/validation.js';
+import { customSectorSchema } from './custom-sector.js';
 
 /** GSTIN: 15 characters, e.g. 21AAACK0000A1Z5. */
 const GST_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -20,6 +21,8 @@ const GST_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const updateCompanySchema = z.object({
   name: z.string().trim().min(2, 'Enter the company name.').max(120).optional(),
   sector: z.enum(SECTORS, 'Choose an industry.').optional(),
+  /** The typed industry when sector is "other" (see custom-sector.ts). */
+  customSector: customSectorSchema,
   size: optionalText(30),
   location: optionalLocation,
   address: optionalText(300),

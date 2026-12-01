@@ -1,8 +1,9 @@
 import { prisma } from '../../db/prisma.js';
 import type { Company, CompanyDocument, User, VerificationStatus } from '../../generated/prisma/client.js';
-import { HIRING_TYPE_LABEL, SECTOR_LABEL } from '../../lib/catalog.js';
+import { HIRING_TYPE_LABEL } from '../../lib/catalog.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { toNationalPhone } from '../../lib/phone.js';
+import { sectorName } from '../companies/custom-sector.js';
 import { fileUrl } from '../files/storage.js';
 import { addNotifications, pushNotifications } from '../notifications/notification.service.js';
 import { recordAudit } from './audit.service.js';
@@ -16,13 +17,12 @@ const label = (map: Record<string, string>, key: string | null) => (key ? (map[k
 function toVerificationItem(company: CompanyForReview) {
   const hr = company.members[0];
   const hrPhone = toNationalPhone(company.hrPhone);
-  const sector = label(SECTOR_LABEL, company.sector) ?? 'Industry not set';
 
   return {
     id: company.id,
     kind: 'company' as const,
     title: company.name,
-    subtitle: `${sector} · ${company.city || 'City not set'}`,
+    subtitle: `${sectorName(company)} · ${company.city || 'City not set'}`,
     submittedAt: company.createdAt.toISOString(),
     status: company.verification,
     details: {

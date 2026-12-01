@@ -89,7 +89,7 @@ Demo logins: `admin@industrialink.demo`, `hr@konark.demo`, `hr@westcoast.demo`, 
 
 ```bash
 npm run db:up      # database must be running
-npm test           # about 257 tests, uses the separate test database
+npm test           # about 347 tests, uses the separate test database
 ```
 
 **2. By hand with the Postman app**

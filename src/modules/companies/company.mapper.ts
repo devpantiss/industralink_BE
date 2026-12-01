@@ -10,6 +10,7 @@ export function toCompanyDto(company: Company) {
     id: company.id,
     name: company.name,
     sector: orUndefined(company.sector),
+    customSector: orUndefined(company.customSector),
     size: orUndefined(company.size),
     location: { city: company.city ?? '', state: company.state ?? '' },
     address: orUndefined(company.address),

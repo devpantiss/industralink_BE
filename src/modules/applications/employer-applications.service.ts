@@ -57,6 +57,7 @@ export async function listCandidates(companyId: string, filters: CandidateListIn
         { worker: { user: { name: contains(filters.q) } } },
         { worker: { city: contains(filters.q) } },
         { worker: { trade: contains(filters.q) } },
+        { worker: { customTrade: contains(filters.q) } },
         { worker: { skills: { has: filters.q } } },
         { job: { title: contains(filters.q) } },
       ],

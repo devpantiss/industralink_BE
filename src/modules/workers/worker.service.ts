@@ -2,6 +2,7 @@ import { prisma } from '../../db/prisma.js';
 import { conflict } from '../../lib/errors.js';
 import { deleteFile } from '../files/storage.js';
 import { storeImageFromDataUrl } from '../files/upload.js';
+import { resolveTrade } from './custom-trade.js';
 import { toWorkerProfileDto } from './worker.mapper.js';
 import type { UpdateWorkerProfileInput } from './worker.schemas.js';
 
@@ -30,7 +31,7 @@ async function resolvePhoto(userId: string, photoUrl: string | null | undefined)
 }
 
 export async function updateWorkerProfile(userId: string, input: UpdateWorkerProfileInput) {
-  const { name, email, location, dob, photoUrl, workHistory, ...fields } = input;
+  const { name, email, location, dob, photoUrl, workHistory, trade, customTrade, ...fields } = input;
 
   if (email) {
     const taken = await prisma.user.findFirst({
@@ -41,6 +42,7 @@ export async function updateWorkerProfile(userId: string, input: UpdateWorkerPro
   }
 
   const before = await prisma.workerProfile.upsert({ where: { userId }, create: { userId }, update: {} });
+  const tradeFields = resolveTrade({ trade, customTrade }, before);
   const photoKey = await resolvePhoto(userId, photoUrl);
 
   try {
@@ -53,6 +55,7 @@ export async function updateWorkerProfile(userId: string, input: UpdateWorkerPro
         where: { userId },
         data: {
           ...fields,
+          ...tradeFields,
           ...(location !== undefined && { city: location?.city ?? null, state: location?.state ?? null }),
           ...(dob !== undefined && { dob: dob ? new Date(dob) : null }),
           ...(photoKey !== undefined && { photoKey }),

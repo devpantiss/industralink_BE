@@ -73,3 +73,16 @@ export const chatSendLimiter = rateLimit({
     code: 'TOO_MANY_REQUESTS',
   },
 });
+
+/** Find workers: at most 60 invites an hour per HR user, so workers are not flooded. Used after requireAuth. */
+export const inviteLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.auth!.user.id,
+  message: {
+    message: 'You sent many invites already. Please wait an hour and try again.',
+    code: 'TOO_MANY_REQUESTS',
+  },
+});

@@ -17,6 +17,7 @@ import {
   optionalText,
   textList,
 } from '../../lib/validation.js';
+import { customTradeSchema } from './custom-trade.js';
 
 const thisYear = new Date().getFullYear();
 const year = z.coerce
@@ -53,6 +54,8 @@ export const updateWorkerProfileSchema = z.object({
       .optional(),
   ),
   trade: optionalChoice(TRADES),
+  /** The typed work when trade is "other" (see custom-trade.ts). */
+  customTrade: customTradeSchema,
   experience: optionalChoice(EXPERIENCE),
   qualifications: textList(10),
   licences: textList(15),

@@ -31,6 +31,7 @@ import { notificationsRouter } from './modules/notifications/notification.routes
 import { pushTokenRouter } from './modules/push/push-token.routes.js';
 import { adminReportsRouter, reportJobRouter } from './modules/reports/report.routes.js';
 import { adminSupportRouter, supportRouter } from './modules/support/support.routes.js';
+import { talentRouter } from './modules/talent/talent.routes.js';
 import { workerProfileRouter } from './modules/workers/worker.routes.js';
 
 /**
@@ -81,6 +82,7 @@ employer.use('/company', companyRouter);
 employer.use('/jobs', employerJobsRouter, jobCandidatesRouter);
 employer.use('/candidates', candidatesRouter);
 employer.use('/applications', employerApplicationsRouter);
+employer.use('/talent', talentRouter);
 apiRouter.use('/employer', employer);
 
 // Admins.

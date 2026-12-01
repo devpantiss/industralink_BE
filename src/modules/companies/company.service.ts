@@ -5,6 +5,7 @@ import { deleteFile } from '../files/storage.js';
 import { storeDocument, storeImageFromDataUrl } from '../files/upload.js';
 import { toCompanyDocumentDto, toCompanyDto } from './company.mapper.js';
 import type { UpdateCompanyInput } from './company.schemas.js';
+import { resolveSector } from './custom-sector.js';
 
 const MAX_DOCUMENTS = 10;
 
@@ -39,25 +40,36 @@ async function resolveLogo(companyId: string, logoUrl: string | null | undefined
 }
 
 export async function updateCompany(companyId: string, input: UpdateCompanyInput) {
-  const { location, logoUrl, resubmit, ...fields } = input;
+  const { location, logoUrl, resubmit, sector, customSector, ...fields } = input;
 
   const before = await prisma.company.findUnique({ where: { id: companyId } });
   if (!before) throw notFound('Company not found.');
 
+  const sectorFields = resolveSector({ sector, customSector }, before);
   const logoKey = await resolveLogo(companyId, logoUrl);
   const sendBackForReview =
     (resubmit === true && before.verification === 'rejected') ||
     (before.verification === 'approved' && changesCheckedDetails(before, fields));
 
   try {
-    await prisma.company.update({
-      where: { id: companyId },
-      data: {
-        ...fields,
-        ...(location !== undefined && { city: location?.city ?? null, state: location?.state ?? null }),
-        ...(logoKey !== undefined && { logoKey }),
-        ...(sendBackForReview && { verification: 'pending', rejectionReason: null, verifiedAt: null }),
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.company.update({
+        where: { id: companyId },
+        data: {
+          ...fields,
+          ...sectorFields,
+          ...(location !== undefined && { city: location?.city ?? null, state: location?.state ?? null }),
+          ...(logoKey !== undefined && { logoKey }),
+          ...(sendBackForReview && { verification: 'pending', rejectionReason: null, verifiedAt: null }),
+        },
+      });
+      // Jobs under "Other" show the company's typed industry, so they follow it to a listed one.
+      if (before.sector === 'other' && sectorFields.sector && sectorFields.sector !== 'other') {
+        await tx.job.updateMany({
+          where: { companyId, sector: 'other' },
+          data: { sector: sectorFields.sector },
+        });
+      }
     });
   } catch (error) {
     if (logoKey) await deleteFile(logoKey);

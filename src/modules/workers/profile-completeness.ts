@@ -27,7 +27,7 @@ export function profileCompleteness(profile: WorkerProfile, documentTypes: strin
       key: 'trade',
       label: 'Add your trade and experience',
       link: '/worker/profile?edit=work',
-      done: !!profile.trade && !!profile.experience,
+      done: !!profile.trade && !!profile.experience && (profile.trade !== 'other' || !!profile.customTrade),
     },
     { key: 'city', label: 'Add your city', link: '/worker/profile?edit=personal', done: !!profile.city },
     {

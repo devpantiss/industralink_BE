@@ -15,7 +15,15 @@ export const TRADES = [
   'other',
 ] as const;
 
-export const SECTORS = ['mining', 'metals', 'shipping', 'petroleum', 'logistics', 'automotive'] as const;
+export const SECTORS = [
+  'mining',
+  'metals',
+  'shipping',
+  'petroleum',
+  'logistics',
+  'automotive',
+  'other',
+] as const;
 export const EXPERIENCE = ['fresher', '1_2', '3_5', '5_plus'] as const;
 export const SHIFTS = ['day', 'night', 'rotational'] as const;
 export const SHIFT_PREFERENCES = [...SHIFTS, 'any'] as const;
@@ -53,6 +61,7 @@ export const SECTOR_LABEL: Record<(typeof SECTORS)[number], string> = {
   petroleum: 'Petroleum',
   logistics: 'Logistics',
   automotive: 'Automotive',
+  other: 'Other',
 };
 
 export const HIRING_TYPE_LABEL: Record<(typeof HIRING_TYPES)[number], string> = {

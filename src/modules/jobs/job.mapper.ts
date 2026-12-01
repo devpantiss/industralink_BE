@@ -23,6 +23,8 @@ export function toJobDto(job: JobWithCompany, counts: ApplicantCounts) {
     title: job.title,
     trade: job.trade,
     sector: job.sector,
+    /** The company's typed industry, for jobs under "other". */
+    customSector: job.sector === 'other' ? orUndefined(job.company.customSector) : undefined,
     location: { city: job.city, state: job.state },
     payMin: orUndefined(job.payMin),
     payMax: orUndefined(job.payMax),
