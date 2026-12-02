@@ -4,8 +4,8 @@ import { detectFileType } from './file-type.js';
 import { isValidKey, isValidSignature, readStoredFile } from './storage.js';
 
 /**
- * Serves files kept on this server's disk, only through signed links made by fileUrl().
- * Goes away when a storage service (R2 etc.) serves the files directly.
+ * Serves uploaded files (disk or Vercel Blob), only through signed links made by fileUrl().
+ * Files are private: the link is checked here, then the file is read from storage.
  */
 export const filesRouter = Router();
 

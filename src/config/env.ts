@@ -56,6 +56,8 @@ const envSchema = z.object({
   PUBLIC_URL: z.url().optional(),
   /** Folder for uploaded files while files are stored on this server's disk. */
   UPLOAD_DIR: z.string().min(1).default('uploads'),
+  /** Vercel Blob token. When set, uploaded files go to Vercel Blob instead of UPLOAD_DIR. */
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   /** Test login and test sign-up, for building the apps before the real login exists. Never in production. */
   DEV_LOGIN: z
     .enum(['true', 'false'])

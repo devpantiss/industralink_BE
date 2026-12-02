@@ -1,16 +1,22 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { del, get, put } from '@vercel/blob';
 import { env } from '../../config/env.js';
+import { AppError } from '../../lib/errors.js';
 
 /**
  * Where uploaded files live.
  *
- * For now files are kept on this server's disk (UPLOAD_DIR). When a storage service is chosen
- * (Cloudflare R2, Supabase Storage...), only this file changes: the rest of the code calls
- * putFile / deleteFile / fileUrl and keeps only the file "key" in the database.
+ * - Online (BLOB_READ_WRITE_TOKEN is set): private files in Vercel Blob.
+ * - On your computer and in tests: this server's disk (UPLOAD_DIR).
+ *
+ * The rest of the code calls putFile / readStoredFile / deleteFile / fileUrl and keeps only
+ * the file "key" in the database. Files are never public: the API hands out signed links
+ * (fileUrl) and /files reads the file from here.
  */
 
+const useBlob = Boolean(env.BLOB_READ_WRITE_TOKEN);
 const root = path.resolve(env.UPLOAD_DIR);
 
 /** Keys are always created by us, e.g. "workers/<id>/docs/<uuid>.pdf". */
@@ -18,24 +24,46 @@ const KEY_PATTERN = /^[a-z]+\/[0-9a-f-]{36}\/[a-z]+\/[0-9a-f-]{36}\.(pdf|jpg|png
 
 export const isValidKey = (key: string) => KEY_PATTERN.test(key);
 
-function diskPath(key: string) {
+function checkKey(key: string) {
   if (!isValidKey(key)) throw new Error(`Invalid file key: ${key}`);
-  return path.join(root, key);
+  return key;
 }
 
+const diskPath = (key: string) => path.join(root, checkKey(key));
+
+/** On Vercel the disk is read-only: without Blob, say so clearly instead of failing with a 500. */
+const uploadsOff = !useBlob && Boolean(process.env.VERCEL);
+
 export async function putFile(key: string, data: Buffer): Promise<void> {
+  if (uploadsOff) {
+    throw new AppError(503, 'UPLOADS_OFF', 'File uploads are not available yet. Please try again later.');
+  }
+  if (useBlob) {
+    await put(checkKey(key), data, { access: 'private', addRandomSuffix: false });
+    return;
+  }
   const file = diskPath(key);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, data);
 }
 
+/** Throws when the file does not exist. */
 export async function readStoredFile(key: string): Promise<Buffer> {
+  if (useBlob) {
+    const result = await get(checkKey(key), { access: 'private' });
+    if (!result || result.statusCode !== 200) throw new Error(`File not found: ${key}`);
+    return Buffer.from(await new Response(result.stream).arrayBuffer());
+  }
   return readFile(diskPath(key));
 }
 
 /** Deleting a file that is already gone is not an error. */
 export async function deleteFile(key: string | null | undefined): Promise<void> {
   if (!key) return;
+  if (useBlob) {
+    await del(checkKey(key));
+    return;
+  }
   await rm(diskPath(key), { force: true });
 }
 

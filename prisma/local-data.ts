@@ -14,7 +14,13 @@ export async function wipe() {
   rmSync(process.env.UPLOAD_DIR ?? 'uploads', { recursive: true, force: true });
 }
 
-/** Stops unless the database is on this computer, so a live database can never be wiped. */
+/**
+ * Stops unless the database is on this computer, so a live database can never be wiped.
+ *
+ * One exception, for an online demo database: ALLOW_REMOTE_SEED set to that database's exact
+ * host name. Typing the host on purpose is the safety check. Never use it on a database with
+ * real users.
+ */
 export function assertLocalDatabase() {
   const url = process.env.DATABASE_URL ?? '';
   const host = (() => {
@@ -24,6 +30,10 @@ export function assertLocalDatabase() {
       return '';
     }
   })();
+  if (host && process.env.ALLOW_REMOTE_SEED === host) {
+    console.warn(`ALLOW_REMOTE_SEED: wiping the online database at "${host}".`);
+    return;
+  }
   if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '::1'].includes(host)) {
     throw new Error(`Refusing to wipe: "${host || 'unknown'}" is not a database on this computer.`);
   }

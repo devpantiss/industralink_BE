@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { env } from '../../config/env.js';
 import { prisma } from '../../db/prisma.js';
 import type { Prisma, PushIdKind } from '../../generated/prisma/client.js';
@@ -93,6 +94,9 @@ export function sendPush(to: PushTo, message: PushMessage | (() => Promise<PushM
     .catch((error: unknown) => logger.warn({ err: error }, 'Push failed'))
     .finally(() => running.delete(work));
   running.add(work);
+  // On Vercel the function may stop once the reply is sent: keep it alive until the push is out.
+  // Does nothing elsewhere.
+  waitUntil(work);
 }
 
 /** Waits for pushes still being sent (before shutdown, and in tests). */

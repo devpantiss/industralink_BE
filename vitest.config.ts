@@ -12,6 +12,7 @@ export default defineConfig({
       ...fileEnv,
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
+      DATABASE_URL_UNPOOLED: testDatabaseUrl,
       UPLOAD_DIR: '.test-uploads',
       DEV_LOGIN: 'true',
       // Fixed, so the live-connection origin check is tested the same way everywhere.

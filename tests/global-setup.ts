@@ -19,10 +19,13 @@ function run(command: string, env: NodeJS.ProcessEnv) {
  */
 export default function setup() {
   const fileEnv = config({ quiet: true }).parsed ?? {};
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? fileEnv.TEST_DATABASE_URL;
   const env = {
     ...process.env,
     NODE_ENV: 'test',
-    DATABASE_URL: process.env.TEST_DATABASE_URL ?? fileEnv.TEST_DATABASE_URL,
+    // Both, so Prisma commands can never fall back to the online database from .env.
+    DATABASE_URL: testDatabaseUrl,
+    DATABASE_URL_UNPOOLED: testDatabaseUrl,
     // The seed clears this folder, so it must be the tests' own (as in vitest.config.ts).
     UPLOAD_DIR: '.test-uploads',
   };
