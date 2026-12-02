@@ -14,3 +14,4 @@ src/generated
 # Uploaded files (local storage)
 uploads
 .test-uploads
+.vercel

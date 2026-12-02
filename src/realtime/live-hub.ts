@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { User } from '../generated/prisma/client.js';
 import { logger } from '../lib/logger.js';
+import { liveChannel, publishLive } from './ably.js';
 
 /**
  * Who is connected right now, and sending events to them.
@@ -86,6 +87,7 @@ function send(client: LiveClient, event: LiveEvent) {
 
 export function sendToUser(userId: string, event: LiveEvent) {
   for (const client of byUser.get(userId) ?? []) send(client, event);
+  publishLive(liveChannel.user(userId), event);
 }
 
 /** Every connected HR user of the company. */
@@ -93,10 +95,12 @@ export function sendToCompany(companyId: string, event: LiveEvent) {
   for (const client of byCompany.get(companyId) ?? []) {
     if (client.user.role === 'employer') send(client, event);
   }
+  publishLive(liveChannel.company(companyId), event);
 }
 
 export function sendToEveryone(event: LiveEvent) {
   for (const clients of byUser.values()) for (const client of clients) send(client, event);
+  publishLive(liveChannel.everyone, event);
 }
 
 /** Ends live connections, e.g. after logout or blocking. */

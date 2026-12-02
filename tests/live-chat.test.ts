@@ -4,6 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { prisma } from '../src/db/prisma.js';
+import { channelsFor } from '../src/realtime/ably.js';
 import { attachLiveServer, checkConnections } from '../src/realtime/live-server.js';
 import { adminUser, app, authHeader, createEmployer, createJobInDb, createWorker } from './helpers.js';
 
@@ -289,5 +290,45 @@ describe('the connection ends when the login ends', () => {
     await quietFor(100);
     await checkConnections();
     expect(await client.closed).toBe(1006);
+  });
+});
+
+describe('live chat through Ably (Vercel)', () => {
+  it('typing through the API reaches the other side; outsiders are ignored', async () => {
+    const chat = await openChat();
+    const hrLive = await connectAs(chat.hr);
+    const outsider = await authHeader(await createWorker());
+
+    await request(app).post(`${API}/messages/${chat.id}/typing`).set(outsider).expect(204);
+    await quietFor(200);
+    expect(hrLive.events.some((e) => e.type === 'chat:typing')).toBe(false);
+
+    await request(app).post(`${API}/messages/${chat.id}/typing`).set(chat.worker).expect(204);
+    expect(await hrLive.next('chat:typing')).toEqual({
+      type: 'chat:typing',
+      applicationId: chat.id,
+      side: 'worker',
+    });
+    hrLive.socket.close();
+  });
+
+  it('the token answers LIVE_OFF without an Ably key, and admins get none', async () => {
+    const worker = await authHeader(await createWorker());
+    const res = await request(app).get(`${API}/live/token`).set(worker).expect(404);
+    expect(res.body.code).toBe('LIVE_OFF');
+    await request(app)
+      .get(`${API}/live/token`)
+      .set(await authHeader(await adminUser()))
+      .expect(403);
+  });
+
+  it('each person may only listen to their own channels', () => {
+    expect(channelsFor({ id: 'w1', role: 'worker', companyId: null })).toEqual(['user:w1', 'everyone']);
+    expect(channelsFor({ id: 'h1', role: 'employer', companyId: 'c1' })).toEqual([
+      'user:h1',
+      'company:c1',
+      'everyone',
+    ]);
+    expect(channelsFor({ id: 'a1', role: 'admin', companyId: null })).toEqual([]);
   });
 });

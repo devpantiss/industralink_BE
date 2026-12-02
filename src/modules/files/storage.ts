@@ -8,7 +8,8 @@ import { AppError } from '../../lib/errors.js';
 /**
  * Where uploaded files live.
  *
- * - Online (BLOB_READ_WRITE_TOKEN is set): private files in Vercel Blob.
+ * - Online (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN is set): private files in Vercel Blob. With
+ *   BLOB_STORE_ID, Vercel signs each request with its own short-lived token (no secret to keep).
  * - On your computer and in tests: this server's disk (UPLOAD_DIR).
  *
  * The rest of the code calls putFile / readStoredFile / deleteFile / fileUrl and keeps only
@@ -16,7 +17,7 @@ import { AppError } from '../../lib/errors.js';
  * (fileUrl) and /files reads the file from here.
  */
 
-const useBlob = Boolean(env.BLOB_READ_WRITE_TOKEN);
+const useBlob = Boolean(env.BLOB_STORE_ID || env.BLOB_READ_WRITE_TOKEN);
 const root = path.resolve(env.UPLOAD_DIR);
 
 /** Keys are always created by us, e.g. "workers/<id>/docs/<uuid>.pdf". */

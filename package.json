@@ -28,6 +28,7 @@
     "push:test": "tsx --env-file-if-exists=.env scripts/push-test.ts"
   },
   "dependencies": {
+    "@ably/pubsub-server": "^3.3.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@vercel/blob": "^2.9.0",

@@ -9,3 +9,4 @@ messagesRouter.get('/', messages.inbox);
 messagesRouter.get('/:applicationId', messages.thread);
 messagesRouter.post('/:applicationId', chatSendLimiter, messages.send);
 messagesRouter.post('/:applicationId/read', messages.markRead);
+messagesRouter.post('/:applicationId/typing', messages.typing);

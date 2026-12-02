@@ -27,6 +27,7 @@ import {
 } from './modules/jobs/job.routes.js';
 import { adminHomeRouter, employerHomeRouter, workerHomeRouter } from './modules/home/home.routes.js';
 import { messagesRouter } from './modules/messages/message.routes.js';
+import { liveRouter } from './realtime/live.routes.js';
 import { notificationsRouter } from './modules/notifications/notification.routes.js';
 import { pushTokenRouter } from './modules/push/push-token.routes.js';
 import { adminReportsRouter, reportJobRouter } from './modules/reports/report.routes.js';
@@ -60,6 +61,7 @@ apiRouter.use('/notifications', requireAuth, notificationsRouter);
 
 // Chat: workers and employers only. Admins can't read private messages.
 apiRouter.use('/messages', requireAuth, requireRole('worker', 'employer'), messagesRouter);
+apiRouter.use('/live', requireAuth, requireRole('worker', 'employer'), liveRouter);
 
 // Workers.
 const worker = Router();
