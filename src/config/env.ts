@@ -22,6 +22,27 @@ const firebaseKey = z
     }
   });
 
+/** Cloudinary file storage: "cloudinary://<api key>:<api secret>@<cloud name>" from the Cloudinary dashboard. */
+const cloudinaryUrl = z
+  .string()
+  .trim()
+  .default('')
+  .transform((value, ctx) => {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'cloudinary:' || !url.username || !url.password || !url.hostname) throw new Error();
+      return {
+        cloudName: url.hostname,
+        apiKey: decodeURIComponent(url.username),
+        apiSecret: decodeURIComponent(url.password),
+      };
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'must look like cloudinary://<api key>:<api secret>@<cloud name>' });
+      return z.NEVER;
+    }
+  });
+
 /** Google sign-in: our OAuth client IDs (web, Android, iPhone), comma-separated. Not secret. */
 const googleClientIds = z
   .string()
@@ -56,6 +77,8 @@ const envSchema = z.object({
   PUBLIC_URL: z.url().optional(),
   /** Folder for uploaded files while files are stored on this server's disk. */
   UPLOAD_DIR: z.string().min(1).default('uploads'),
+  /** Cloudinary (free plan, no card). When set, uploads go there first (see modules/files/storage.ts). */
+  CLOUDINARY_URL: cloudinaryUrl,
   /** Vercel Blob (set by Vercel when a Blob store is connected). Either one sends uploads to Blob. */
   BLOB_STORE_ID: z.string().min(1).optional(),
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),

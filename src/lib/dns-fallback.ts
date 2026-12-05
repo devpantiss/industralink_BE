@@ -1,4 +1,5 @@
 import dns, { type LookupAddress, type LookupOptions } from 'node:dns';
+import net from 'node:net';
 
 /**
  * Some internet providers' DNS (Jio, for example) refuse to look up Neon's database addresses,
@@ -51,4 +52,7 @@ export function installDnsFallback() {
   if (installed) return;
   installed = true;
   (dns as { lookup: unknown }).lookup = lookupWithFallback;
+  // When a host has several addresses (IPv6 and IPv4), Node tries each for only 250 ms. On slow
+  // mobile networks that is too short and every try fails (seen with Cloudinary), so wait longer.
+  net.setDefaultAutoSelectFamilyAttemptTimeout(2500);
 }

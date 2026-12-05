@@ -19,6 +19,8 @@ export default defineConfig({
       CORS_ORIGINS: 'http://localhost:5173',
       // Tests never reach Firebase; they use a fake sender (tests/push.test.ts).
       FIREBASE_SERVICE_ACCOUNT: '',
+      // Tests keep files on disk (.test-uploads); they never reach Cloudinary.
+      CLOUDINARY_URL: '',
       // Tests never reach Google; they use a fake checker (tests/google-auth.test.ts).
       GOOGLE_CLIENT_IDS: '',
     },

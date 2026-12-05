@@ -4,7 +4,7 @@ import { detectFileType } from './file-type.js';
 import { isValidKey, isValidSignature, readStoredFile } from './storage.js';
 
 /**
- * Serves uploaded files (disk or Vercel Blob), only through signed links made by fileUrl().
+ * Serves uploaded files (Cloudinary, Vercel Blob or disk), only through signed links made by fileUrl().
  * Files are private: the link is checked here, then the file is read from storage.
  */
 export const filesRouter = Router();
