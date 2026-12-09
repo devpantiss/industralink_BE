@@ -96,6 +96,24 @@ export const changePasswordSchema = z.object({
   next: newPasswordField,
 });
 
+/** A 6-digit email code. Spaces and dashes are ignored ("123 456" works). */
+const codeField = z
+  .string('Enter the 6-digit code from the email.')
+  .transform((value) => value.replace(/[\s-]/g, ''))
+  .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from the email.'));
+
+export const confirmEmailSchema = z.object({ code: codeField });
+
+export const forgotPasswordSchema = z.object({ email: emailField });
+
+export const resetPasswordSchema = z.object({
+  email: emailField,
+  code: codeField,
+  password: newPasswordField,
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type SignupWorkerInput = z.infer<typeof signupWorkerSchema>;
 export type SignupEmployerInput = z.infer<typeof signupEmployerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

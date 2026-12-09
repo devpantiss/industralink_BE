@@ -73,6 +73,7 @@ export async function createWorkerAccount({ name, phone, email, passwordHash, go
       email: email.toLowerCase(),
       passwordHash,
       googleId,
+      emailVerifiedAt: googleId ? new Date() : null, // Google has checked the email
       settings: { create: {} },
       workerProfile: { create: {} },
     },
@@ -103,6 +104,7 @@ export async function createEmployerAccount({
           email: email.toLowerCase(),
           passwordHash,
           googleId,
+          emailVerifiedAt: googleId ? new Date() : null,
           settings: { create: {} },
         },
       },

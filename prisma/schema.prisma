@@ -100,29 +100,32 @@ enum TicketStatus {
 /// Everyone who can log in. Workers usually have a phone, employers and admins an email.
 /// The login method is not decided yet, so phone, email and passwordHash are all optional.
 model User {
-  id           String        @id @default(uuid()) @db.Uuid
-  role         Role
-  name         String
-  phone        String?       @unique /// +91XXXXXXXXXX
-  email        String?       @unique /// always lowercase
+  id              String        @id @default(uuid()) @db.Uuid
+  role            Role
+  name            String
+  phone           String?       @unique /// +91XXXXXXXXXX
+  email           String?       @unique /// always lowercase
   /// Google's fixed id for this person ("sub"), set on the first Google sign-in.
   /// Kept even if they change their Gmail address, so they can still log in.
-  googleId     String?       @unique
-  passwordHash String?
-  status       AccountStatus @default(active)
-  onboarded    Boolean       @default(false)
+  googleId        String?       @unique
+  passwordHash    String?
+  /// When the person proved the email is theirs: a 6-digit email code, or Google (which checks it).
+  emailVerifiedAt DateTime?
+  status          AccountStatus @default(active)
+  onboarded       Boolean       @default(false)
   /// Employer users belong to a company. Several HR users can share one company later.
-  companyId    String?       @db.Uuid
-  lastLoginAt  DateTime?
+  companyId       String?       @db.Uuid
+  lastLoginAt     DateTime?
   /// Set when the person deleted their account. Personal data is erased; the row stays
   /// so old applications and jobs still make sense to the other side.
-  deletedAt    DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
+  emailCodes          EmailCode[]
   settings            UserSettings?
   workerProfile       WorkerProfile?
   jobsCreated         Job[]
@@ -202,6 +205,31 @@ model OtpCode {
 
   @@index([phone, createdAt])
   @@map("otp_codes")
+}
+
+enum EmailCodePurpose {
+  verify_email
+  reset_password
+}
+
+/// 6-digit codes sent by email (confirm the email, reset the password). Only a hash is stored;
+/// a code works once, for 10 minutes, with at most 5 wrong tries.
+model EmailCode {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  purpose   EmailCodePurpose
+  /// The address it was sent to, so a code can't confirm an email that was changed since.
+  email     String
+  codeHash  String
+  attempts  Int              @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@map("email_codes")
 }
 
 /// Forgot-password links. The token is stored hashed and can be used once.

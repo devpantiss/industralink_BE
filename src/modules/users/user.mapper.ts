@@ -8,6 +8,8 @@ export interface UserDto {
   name: string;
   phone?: string;
   email?: string;
+  /** The email was confirmed with a code (or by Google). Workers are asked to confirm after sign-up. */
+  emailVerified: boolean;
   status: User['status'];
   onboarded: boolean;
   /** Settings shows "Change password" or "Set a password" (accounts made with Google). */
@@ -26,6 +28,7 @@ export function toUserDto(user: User): UserDto {
     name: user.name,
     phone: toNationalPhone(user.phone),
     email: user.email ?? undefined,
+    emailVerified: !!user.emailVerifiedAt,
     status: user.status,
     onboarded: user.onboarded,
     hasPassword: !!user.passwordHash,

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { env } from '../../config/env.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { authLimiter, loginAccountLimiter } from '../../middleware/rate-limit.js';
 import * as authController from './auth.controller.js';
 
@@ -16,6 +16,12 @@ authRouter.post('/signup/worker', authLimiter, authController.signupWorker);
 authRouter.post('/signup/employer', authLimiter, authController.signupEmployer);
 authRouter.post('/login', authLimiter, loginAccountLimiter, authController.login);
 authRouter.post('/google', authLimiter, authController.googleLogin);
+
+// 6-digit email codes, workers only for now: confirm the email, and forgot password.
+authRouter.post('/email/send-code', authLimiter, requireAuth, requireRole('worker'), authController.sendConfirmEmailCode);
+authRouter.post('/email/confirm', authLimiter, requireAuth, requireRole('worker'), authController.confirmEmail);
+authRouter.post('/password/forgot', authLimiter, authController.forgotPassword);
+authRouter.post('/password/reset', authLimiter, authController.resetPassword);
 
 // One-tap demo logins for building and testing the apps.
 // Only when DEV_LOGIN=true (the server refuses that setting in production).

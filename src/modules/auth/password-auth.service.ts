@@ -1,24 +1,99 @@
 import type { User } from '../../generated/prisma/client.js';
-import { invalid, unauthorized } from '../../lib/errors.js';
+import { AppError, conflict, invalid, unauthorized } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/password.js';
 import { prisma } from '../../db/prisma.js';
 import { createEmployerAccount, createWorkerAccount, findUserByEmail } from '../users/user.service.js';
+import { canSendEmail, emailOff } from '../email/email.service.js';
+import { toUserDto } from '../users/user.mapper.js';
 import type {
   ChangePasswordInput,
+  ForgotPasswordInput,
   LoginInput,
+  ResetPasswordInput,
   SignupEmployerInput,
   SignupWorkerInput,
 } from './auth.schemas.js';
 import { assertRoleTab } from './role-tab.js';
-import { revokeOtherSessions, startSession, type SessionMeta } from './session.service.js';
+import { RESEND_SECONDS, sendEmailCode, useEmailCode } from './email-code.service.js';
+import { revokeAllSessions, revokeOtherSessions, startSession, type SessionMeta } from './session.service.js';
 
 /** The same answer for an unknown email and a wrong password, so emails can't be tested. */
 const wrongLogin = () => unauthorized('Wrong email or password.', 'INVALID_CREDENTIALS');
 
-/** Worker sign-up with name, mobile number, email and password. */
+/**
+ * Worker sign-up with name, mobile number, email and password. A 6-digit code is emailed
+ * to confirm the email. If that email fails, the account still works: `emailCodeSent: false`
+ * tells the app to offer "Send code" straight away.
+ */
 export async function signupWorker({ name, phone, email, password }: SignupWorkerInput, meta: SessionMeta) {
   const user = await createWorkerAccount({ name, phone, email, passwordHash: await hashPassword(password) });
-  return startSession(user, meta);
+  const auth = await startSession(user, meta);
+  const emailCodeSent = await sendEmailCode(user, 'verify_email').then(
+    () => true,
+    (error) => {
+      logger.warn({ err: error, userId: user.id }, 'Sign-up email code was not sent');
+      return false;
+    },
+  );
+  return { ...auth, emailCodeSent };
+}
+
+// ── Confirm the email (workers) ──
+
+const alreadyConfirmed = () => conflict('Your email is already confirmed.', 'ALREADY_VERIFIED');
+
+export async function sendConfirmEmailCode(user: User) {
+  if (user.emailVerifiedAt) throw alreadyConfirmed();
+  return sendEmailCode(user, 'verify_email');
+}
+
+export async function confirmEmail(user: User, code: string) {
+  if (user.emailVerifiedAt) return toUserDto(user);
+  await useEmailCode(user, 'verify_email', code);
+  return toUserDto(await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }));
+}
+
+// ── Forgot password (workers) ──
+
+/** Only workers for now. Blocked and deleted accounts get no code. */
+const canReset = (user: User | null): user is User =>
+  !!user && user.role === 'worker' && user.status === 'active' && !user.deletedAt;
+
+/**
+ * Emails a reset code. The answer is the same whether or not the email has an account,
+ * so nobody can use this page to find out who is registered.
+ */
+export async function forgotPassword({ email }: ForgotPasswordInput) {
+  if (!canSendEmail()) throw emailOff();
+  const user = await findUserByEmail(email);
+  if (canReset(user)) {
+    try {
+      await sendEmailCode(user, 'reset_password');
+    } catch (error) {
+      // Too soon, too many, or the email service failed: answer the same way, but keep a note.
+      if (!(error instanceof AppError)) throw error;
+      logger.warn({ code: error.code, userId: user.id }, 'Password reset code was not sent');
+    }
+  }
+  return { ok: true, resendInSeconds: RESEND_SECONDS };
+}
+
+/**
+ * New password with the emailed code. Every device is logged out, then this one is logged in.
+ * The code also proves the email is theirs, so the email counts as confirmed.
+ */
+export async function resetPassword({ email, code, password }: ResetPasswordInput, meta: SessionMeta) {
+  const user = await findUserByEmail(email);
+  if (!canReset(user)) throw invalid('This code has expired. Ask for a new code.', 'CODE_EXPIRED');
+  await useEmailCode(user, 'reset_password', code);
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(password), emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+  });
+  await revokeAllSessions(user.id);
+  return startSession(updated, meta);
 }
 
 /** HR sign-up: the company is created too and waits for approval. */

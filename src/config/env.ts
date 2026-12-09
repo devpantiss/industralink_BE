@@ -77,6 +77,17 @@ const envSchema = z.object({
   PUBLIC_URL: z.url().optional(),
   /** Folder for uploaded files while files are stored on this server's disk. */
   UPLOAD_DIR: z.string().min(1).default('uploads'),
+  /**
+   * Resend, for email codes. Without it, codes are only written to the server log (fine on your
+   * computer; online, sending a code then answers "Email codes are not available yet").
+   */
+  RESEND_API_KEY: z
+    .string()
+    .trim()
+    .default('')
+    .transform((value) => value || null),
+  /** Who the emails come from. Resend's test address only delivers to your own Resend email. */
+  EMAIL_FROM: z.string().trim().min(3).default('IndustriaLink <onboarding@resend.dev>'),
   /** Cloudinary (free plan, no card). When set, uploads go there first (see modules/files/storage.ts). */
   CLOUDINARY_URL: cloudinaryUrl,
   /** Vercel Blob (set by Vercel when a Blob store is connected). Either one sends uploads to Blob. */

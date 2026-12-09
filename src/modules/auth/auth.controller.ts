@@ -3,9 +3,12 @@ import { currentSessionId, currentUser } from '../../middleware/auth.js';
 import { toUserDto } from '../users/user.mapper.js';
 import {
   changePasswordSchema,
+  confirmEmailSchema,
   devLoginSchema,
+  forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
+  resetPasswordSchema,
   signupEmployerSchema,
   signupWorkerSchema,
 } from './auth.schemas.js';
@@ -50,6 +53,25 @@ export async function changePassword(req: Request, res: Response) {
   const input = changePasswordSchema.parse(req.body ?? {});
   await passwordAuth.changePassword(currentUser(req), currentSessionId(req), input);
   res.json({ ok: true });
+}
+
+export async function sendConfirmEmailCode(req: Request, res: Response) {
+  res.json(await passwordAuth.sendConfirmEmailCode(currentUser(req)));
+}
+
+export async function confirmEmail(req: Request, res: Response) {
+  const { code } = confirmEmailSchema.parse(req.body ?? {});
+  res.json(await passwordAuth.confirmEmail(currentUser(req), code));
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  const input = forgotPasswordSchema.parse(req.body ?? {});
+  res.json(await passwordAuth.forgotPassword(input));
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const input = resetPasswordSchema.parse(req.body ?? {});
+  res.json(await passwordAuth.resetPassword(input, sessionMeta(req)));
 }
 
 /** 201 when a new account was made (the apps then show the welcome steps), else 200. */

@@ -81,8 +81,14 @@ async function logIn(user: User, profile: GoogleProfile, input: GoogleLoginInput
 
   // First Google sign-in on an account made another way: link it, so it is found by id from now on.
   // startSession checks blocked / deleted accounts.
-  const linked = user.googleId
-    ? user
-    : await prisma.user.update({ where: { id: user.id }, data: { googleId: profile.googleId } });
+  // Google has checked this email, so it counts as confirmed (when it is still the account's email).
+  const confirms = !user.emailVerifiedAt && user.email === profile.email.toLowerCase();
+  const linked =
+    user.googleId && !confirms
+      ? user
+      : await prisma.user.update({
+          where: { id: user.id },
+          data: { googleId: profile.googleId, ...(confirms && { emailVerifiedAt: new Date() }) },
+        });
   return startSession(linked, meta);
 }

@@ -21,6 +21,8 @@ export default defineConfig({
       FIREBASE_SERVICE_ACCOUNT: '',
       // Tests keep files on disk (.test-uploads); they never reach Cloudinary.
       CLOUDINARY_URL: '',
+      // Tests never send real email; codes go to the test outbox (src/modules/email/email.service.ts).
+      RESEND_API_KEY: '',
       // Tests never reach Google; they use a fake checker (tests/google-auth.test.ts).
       GOOGLE_CLIENT_IDS: '',
     },

@@ -49,7 +49,7 @@ describe('Cloudinary file storage', () => {
   });
 
   it('reads a file through a signed link', async () => {
-    const fetchMock = vi.fn(async () => new Response('file bytes', { status: 200 }));
+    const fetchMock = vi.fn(async (_url: string) => new Response('file bytes', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
     const data = await store.read(KEY);
