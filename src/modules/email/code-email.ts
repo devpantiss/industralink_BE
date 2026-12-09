@@ -28,17 +28,23 @@ const MUTED = '#5B6478';
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
-export function codeEmail({ to, name, code, purpose, minutes }: {
+export function codeEmail({ to, name, code, purpose, minutes, forWorker = true }: {
   to: string;
   name: string;
   code: string;
   purpose: CodePurpose;
   minutes: number;
+  /** Workers also get the "we never ask for money" line. */
+  forWorker?: boolean;
 }): Email {
   const copy = COPY[purpose];
   const firstName = name.trim().split(/\s+/)[0] || 'there';
-  const safety = 'Never share this code with anyone. IndustriaLink staff will never ask for it, and we never ask workers for money.';
-  const footer = 'IndustriaLink · Jobs for industrial workers. You got this email because this address was used on IndustriaLink.';
+  const safety = forWorker
+    ? 'Never share this code with anyone. IndustriaLink staff will never ask for it, and we never ask workers for money.'
+    : 'Never share this code with anyone. IndustriaLink staff will never ask for it.';
+  const footer = forWorker
+    ? 'IndustriaLink · Jobs for industrial workers. You got this email because this address was used on IndustriaLink.'
+    : 'IndustriaLink · Hiring for industrial jobs. You got this email because this address was used on IndustriaLink.';
 
   const text = [
     `Hi ${firstName},`,

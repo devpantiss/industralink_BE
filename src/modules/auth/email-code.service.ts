@@ -7,7 +7,7 @@ import { codeEmail, type CodePurpose } from '../email/code-email.js';
 import { sendEmail } from '../email/email.service.js';
 
 /**
- * 6-digit email codes (workers for now): confirm the email after sign-up, and reset a
+ * 6-digit email codes for workers and HR: confirm the email after sign-up, and reset a
  * forgotten password. Only a hash is stored. The newest code is the only one that works.
  */
 export const CODE_MINUTES = 10;
@@ -52,7 +52,7 @@ export async function sendEmailCode(user: User, purpose: CodePurpose): Promise<{
     },
   });
   try {
-    await sendEmail(codeEmail({ to: user.email, name: user.name, code, purpose, minutes: CODE_MINUTES }));
+    await sendEmail(codeEmail({ to: user.email, name: user.name, code, purpose, minutes: CODE_MINUTES, forWorker: user.role === 'worker' }));
   } catch (error) {
     // Not sent, so it must not count against the wait or the hourly limit.
     await prisma.emailCode.delete({ where: { id: row.id } });

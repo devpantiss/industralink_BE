@@ -17,9 +17,10 @@ authRouter.post('/signup/employer', authLimiter, authController.signupEmployer);
 authRouter.post('/login', authLimiter, loginAccountLimiter, authController.login);
 authRouter.post('/google', authLimiter, authController.googleLogin);
 
-// 6-digit email codes, workers only for now: confirm the email, and forgot password.
-authRouter.post('/email/send-code', authLimiter, requireAuth, requireRole('worker'), authController.sendConfirmEmailCode);
-authRouter.post('/email/confirm', authLimiter, requireAuth, requireRole('worker'), authController.confirmEmail);
+// 6-digit email codes for workers and HR: confirm the email, and forgot password.
+const codeRoles = requireRole('worker', 'employer');
+authRouter.post('/email/send-code', authLimiter, requireAuth, codeRoles, authController.sendConfirmEmailCode);
+authRouter.post('/email/confirm', authLimiter, requireAuth, codeRoles, authController.confirmEmail);
 authRouter.post('/password/forgot', authLimiter, authController.forgotPassword);
 authRouter.post('/password/reset', authLimiter, authController.resetPassword);
 

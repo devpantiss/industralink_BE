@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db/prisma.js';
 import { testOutbox } from '../src/modules/email/email.service.js';
-import { app, authHeader, createEmployer, uniqueWord } from './helpers.js';
+import { adminUser, app, authHeader, createEmployer, uniqueWord } from './helpers.js';
 
 const API = '/api/v1';
 type Auth = { Authorization: string };
@@ -38,6 +38,15 @@ async function signUp(name = 'Anil Munda <b>') {
   return { email, user: res.body.user, auth: bearer(res.body.token), body: res.body };
 }
 
+async function signUpHr() {
+  const email = `${uniqueWord()}@konark-steel.in`;
+  const res = await request(app)
+    .post(`${API}/auth/signup/employer`)
+    .send({ name: 'Priya Das', email, password: 'safe-pass-1', companyName: `Konark ${uniqueWord()}` })
+    .expect(201);
+  return { email, user: res.body.user, auth: bearer(res.body.token), body: res.body };
+}
+
 const confirm = (auth: Auth, code: string) => request(app).post(`${API}/auth/email/confirm`).set(auth).send({ code });
 const sendCode = (auth: Auth) => request(app).post(`${API}/auth/email/send-code`).set(auth).send();
 const forgot = (email: string) => request(app).post(`${API}/auth/password/forgot`).send({ email });
@@ -58,8 +67,26 @@ describe('worker sign-up emails a code', () => {
     expect(mail.html).toContain('IndustriaLink staff will never ask for it');
     expect(mail.html).not.toContain('<b>'); // names are escaped
 
+    expect(mail.html).toContain('we never ask workers for money');
+
     const row = await prisma.emailCode.findFirstOrThrow({ where: { userId: user.id } });
     expect(row.codeHash).not.toContain(code); // only a hash is stored
+  });
+});
+
+describe('HR sign-up emails a code too', () => {
+  it('sends the code, without the workers-only money line, and the code confirms', async () => {
+    const { email, user, auth, body } = await signUpHr();
+    expect(body.emailCodeSent).toBe(true);
+    expect(user.emailVerified).toBe(false);
+
+    const { mail, code } = lastCode(email);
+    expect(mail.subject).toBe(`${code} is your IndustriaLink code`);
+    expect(mail.html).toContain('Hi Priya,');
+    expect(mail.html).toContain('IndustriaLink staff will never ask for it');
+    expect(mail.html).not.toContain('workers for money');
+
+    expect((await confirm(auth, code).expect(200)).body.emailVerified).toBe(true);
   });
 });
 
@@ -127,13 +154,12 @@ describe('confirm the email', () => {
     expect(res.body.message).toContain('Enter the 6-digit code from the email.');
   });
 
-  it('is for workers only (for now)', async () => {
-    const { user } = await createEmployer();
-    await sendCode(await authHeader(user)).expect(403);
+  it('is for workers and HR, not admins', async () => {
+    await sendCode(await authHeader(await adminUser())).expect(403);
   });
 });
 
-describe('forgot password (workers)', () => {
+describe('forgot password (workers and HR)', () => {
   it('emails a reset code; the code sets a new password and logs out other devices', async () => {
     const { email, auth: oldDevice } = await signUp();
     const res = await forgot(email.toUpperCase()).expect(200);
@@ -156,14 +182,29 @@ describe('forgot password (workers)', () => {
     expect((await reset({ email, code, password: 'other-pass-33' }).expect(422)).body.code).toBe('CODE_EXPIRED');
   });
 
-  it('answers the same for unknown emails, HR, and blocked workers, and sends nothing', async () => {
+  it('HR resets by code too, also while the company waits for approval', async () => {
+    const { user: hr } = await createEmployer(); // status "pending" until the company is approved
+    const email = hr.email!;
+    await prisma.user.update({ where: { id: hr.id }, data: { passwordHash: null } });
+    expect((await forgot(email).expect(200)).body).toEqual({ ok: true, resendInSeconds: 60 });
+
+    const { mail, code } = lastCode(email);
+    expect(mail.subject).toBe(`${code} is your IndustriaLink password reset code`);
+    expect(mail.html).not.toContain('workers for money');
+
+    const done = await reset({ email, code, password: 'new-pass-22' }).expect(200);
+    expect(done.body.user.role).toBe('employer');
+    await request(app).post(`${API}/auth/login`).send({ email, password: 'new-pass-22' }).expect(200);
+  });
+
+  it('answers the same for unknown emails, admins, and blocked accounts, and sends nothing', async () => {
     const unknown = `${uniqueWord()}@gmail.com`;
     expect((await forgot(unknown).expect(200)).body).toEqual({ ok: true, resendInSeconds: 60 });
     expect(mailCount(unknown)).toBe(0);
 
-    const { user: hr } = await createEmployer();
-    await forgot(hr.email!).expect(200);
-    expect(mailCount(hr.email!)).toBe(0);
+    const admin = await adminUser();
+    await forgot(admin.email!).expect(200);
+    expect(mailCount(admin.email!)).toBe(0);
 
     const { email, user } = await signUp();
     await prisma.user.update({ where: { id: user.id }, data: { status: 'blocked' } });

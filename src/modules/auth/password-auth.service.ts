@@ -22,12 +22,10 @@ import { revokeAllSessions, revokeOtherSessions, startSession, type SessionMeta 
 const wrongLogin = () => unauthorized('Wrong email or password.', 'INVALID_CREDENTIALS');
 
 /**
- * Worker sign-up with name, mobile number, email and password. A 6-digit code is emailed
- * to confirm the email. If that email fails, the account still works: `emailCodeSent: false`
- * tells the app to offer "Send code" straight away.
+ * After a sign-up, a 6-digit code is emailed to confirm the email. If that email fails, the
+ * account still works: `emailCodeSent: false` tells the app to offer "Send code" later.
  */
-export async function signupWorker({ name, phone, email, password }: SignupWorkerInput, meta: SessionMeta) {
-  const user = await createWorkerAccount({ name, phone, email, passwordHash: await hashPassword(password) });
+async function startSignedUp(user: User, meta: SessionMeta) {
   const auth = await startSession(user, meta);
   const emailCodeSent = await sendEmailCode(user, 'verify_email').then(
     () => true,
@@ -39,7 +37,13 @@ export async function signupWorker({ name, phone, email, password }: SignupWorke
   return { ...auth, emailCodeSent };
 }
 
-// ── Confirm the email (workers) ──
+/** Worker sign-up with name, mobile number, email and password. */
+export async function signupWorker({ name, phone, email, password }: SignupWorkerInput, meta: SessionMeta) {
+  const user = await createWorkerAccount({ name, phone, email, passwordHash: await hashPassword(password) });
+  return startSignedUp(user, meta);
+}
+
+// ── Confirm the email (workers and HR) ──
 
 const alreadyConfirmed = () => conflict('Your email is already confirmed.', 'ALREADY_VERIFIED');
 
@@ -54,11 +58,14 @@ export async function confirmEmail(user: User, code: string) {
   return toUserDto(await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }));
 }
 
-// ── Forgot password (workers) ──
+// ── Forgot password (workers and HR) ──
 
-/** Only workers for now. Blocked and deleted accounts get no code. */
+/**
+ * Workers and HR (also HR whose company still waits for approval). Admins ask another admin.
+ * Blocked and deleted accounts get no code.
+ */
 const canReset = (user: User | null): user is User =>
-  !!user && user.role === 'worker' && user.status === 'active' && !user.deletedAt;
+  !!user && (user.role === 'worker' || user.role === 'employer') && user.status !== 'blocked' && !user.deletedAt;
 
 /**
  * Emails a reset code. The answer is the same whether or not the email has an account,
@@ -107,7 +114,7 @@ export async function signupEmployer(
     companyName,
     passwordHash: await hashPassword(password),
   });
-  return startSession(user, meta);
+  return startSignedUp(user, meta);
 }
 
 /** Email + password login for every role. */
