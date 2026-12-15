@@ -1,4 +1,5 @@
 import type { Message } from '../../generated/prisma/client.js';
+import { mentionsMoney } from '../../lib/money-words.js';
 import type { Chat, ChatSide } from './chat-access.js';
 
 /** Longest last-message preview kept for the inbox. */
@@ -42,6 +43,8 @@ export function toThreadDto(chat: Chat, side: ChatSide, canSend: boolean) {
  * Only on the viewer's own messages:
  * - `seen`: the other side has opened the chat since it was sent (the blue ticks).
  * - `clientId`: the app's own id, to match the message it showed while sending.
+ * Only for the worker, on the company's messages:
+ * - `moneyWarning`: the message talks about payments. The app shows "Never pay for a job".
  */
 export function toMessageDto(message: Message, chat: Chat, side: ChatSide) {
   const mine = (message.senderRole === 'worker') === (side === 'worker');
@@ -57,5 +60,6 @@ export function toMessageDto(message: Message, chat: Chat, side: ChatSide) {
       clientId: message.clientId ?? undefined,
       seen: otherReadAt !== null && message.createdAt <= otherReadAt,
     }),
+    ...(!mine && side === 'worker' && mentionsMoney(message.text) && { moneyWarning: true }),
   };
 }

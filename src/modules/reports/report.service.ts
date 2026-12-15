@@ -1,6 +1,7 @@
 import { prisma } from '../../db/prisma.js';
+import { findChat } from '../messages/chat-access.js';
 import { chatsChanged } from '../messages/chat-events.js';
-import type { ReportStatus } from '../../generated/prisma/client.js';
+import type { Prisma, ReportStatus, User } from '../../generated/prisma/client.js';
 import { AppError, conflict, notFound } from '../../lib/errors.js';
 import { recordAudit } from '../admin/audit.service.js';
 import { removeJobWith } from '../admin/admin-jobs.service.js';
@@ -10,6 +11,26 @@ import type { ReportJobInput, ResolveReportInput } from './report.schemas.js';
 
 /** Used when the admin removes a reported job without writing a reason. */
 const DEFAULT_REMOVE_REASON = 'Reported by workers and checked by our team';
+
+/** How many of the newest messages a chat report keeps for the admin. */
+const CHAT_COPY_SIZE = 20;
+
+/** One message in a chat report's copy (matches `ReportedChatLine` in the apps). */
+export interface ChatCopyLine {
+  from: 'worker' | 'employer';
+  name: string;
+  text: string;
+  at: string;
+}
+
+/** Every admin gets a bell notification and a push. */
+async function tellAdmins(title: string, body: string) {
+  const admins = await prisma.user.findMany({
+    where: { role: 'admin', status: 'active', deletedAt: null },
+    select: { id: true },
+  });
+  await notify(admins.map((admin) => ({ userId: admin.id, title, body, link: '/admin/reports' })));
+}
 
 /** A worker reports a fake or unsafe job. Every admin is told. */
 export async function reportJob(workerId: string, jobId: string, input: ReportJobInput) {
@@ -25,19 +46,49 @@ export async function reportJob(workerId: string, jobId: string, input: ReportJo
   await prisma.jobReport.create({
     data: { jobId, reporterId: workerId, reason: input.reason, details: input.details ?? null },
   });
+  await tellAdmins('Job reported', `${job.title} (${job.company.name}) was reported.`);
+}
 
-  const admins = await prisma.user.findMany({
-    where: { role: 'admin', status: 'active', deletedAt: null },
-    select: { id: true },
+/**
+ * A worker reports a chat (for example, HR asked for money). Admins can't open chats,
+ * so the report keeps a copy of the last messages; only admins can read it. Every admin is told.
+ */
+export async function reportChat(worker: User, applicationId: string, input: ReportJobInput) {
+  const { chat } = await findChat(worker, applicationId);
+
+  const already = await prisma.jobReport.count({
+    where: { applicationId, reporterId: worker.id, status: 'open' },
   });
-  await notify(
-    admins.map((admin) => ({
-      userId: admin.id,
-      title: 'Job reported',
-      body: `${job.title} (${job.company.name}) was reported.`,
-      link: '/admin/reports',
-    })),
-  );
+  if (already) throw conflict('You already reported this chat. Our team is checking it.', 'ALREADY_REPORTED');
+
+  const [application, newest] = await Promise.all([
+    prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { jobId: true } }),
+    prisma.message.findMany({
+      where: { applicationId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: CHAT_COPY_SIZE,
+      select: { senderRole: true, text: true, createdAt: true, sender: { select: { name: true } } },
+    }),
+  ]);
+  const chatCopy: ChatCopyLine[] = newest.reverse().map((message) => ({
+    from: message.senderRole === 'worker' ? 'worker' : 'employer',
+    name: message.sender.name,
+    text: message.text,
+    at: message.createdAt.toISOString(),
+  }));
+
+  await prisma.jobReport.create({
+    data: {
+      jobId: application.jobId,
+      applicationId,
+      chatCopy: chatCopy as unknown as Prisma.InputJsonValue,
+      reporterId: worker.id,
+      reason: input.reason,
+      details: input.details ?? null,
+    },
+  });
+  const { job } = chat.application;
+  await tellAdmins('Chat reported', `A worker reported a chat about ${job.title} (${job.company.name}).`);
 }
 
 /** Admin → Reports (matches `AdminReportRow`): newest first. */
@@ -75,6 +126,8 @@ export async function listReports(status: ReportStatus | 'all') {
     resolvedBy: report.resolvedBy?.name,
     jobStatus: report.job.status,
     reportsForJob: countFor.get(report.jobId) ?? 1,
+    // Chat reports: the copy of the last messages, oldest first.
+    chat: (report.chatCopy as ChatCopyLine[] | null) ?? undefined,
   }));
 }
 

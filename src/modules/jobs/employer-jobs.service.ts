@@ -31,6 +31,14 @@ const NEW_JOB: RuleFields = {
   deadline: null,
   allowCalls: false,
   hrPhone: null,
+  title: '',
+  siteName: null,
+  address: null,
+  workHours: null,
+  contractLength: null,
+  callHours: null,
+  responsibilities: [],
+  requirements: [],
 };
 
 /** A field that was not sent keeps its current value; null means "cleared". */
@@ -48,6 +56,14 @@ function afterChanges(current: RuleFields, status: string, changes: UpdateJobInp
     deadline: changes.deadline === undefined ? current.deadline : toDate(changes.deadline),
     allowCalls: changed(changes.allowCalls, current.allowCalls),
     hrPhone: changed(changes.hrPhone, current.hrPhone),
+    title: changed(changes.title, current.title),
+    siteName: changed(changes.siteName, current.siteName),
+    address: changed(changes.address, current.address),
+    workHours: changed(changes.workHours, current.workHours),
+    contractLength: changed(changes.contractLength, current.contractLength),
+    callHours: changed(changes.callHours, current.callHours),
+    responsibilities: changed(changes.responsibilities, current.responsibilities),
+    requirements: changed(changes.requirements, current.requirements),
   };
 }
 

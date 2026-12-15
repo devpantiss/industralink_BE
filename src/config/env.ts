@@ -95,6 +95,16 @@ const envSchema = z.object({
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   /** Ably API key. When set, live chat events also go through Ably (for Vercel, see realtime/ably.ts). */
   ABLY_API_KEY: z.string().min(1).optional(),
+  /**
+   * Vercel Cron sends it to GET /api/v1/internal/daily (close expired jobs, clean up).
+   * Without it, that route is off; run `npm run daily` instead.
+   */
+  CRON_SECRET: z
+    .string()
+    .trim()
+    .default('')
+    .transform((value) => value || null)
+    .refine((value) => value === null || value.length >= 16, 'Use at least 16 characters.'),
   /** Test login and test sign-up, for building the apps before the real login exists. Never in production. */
   DEV_LOGIN: z
     .enum(['true', 'false'])

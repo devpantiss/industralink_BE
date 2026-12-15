@@ -23,6 +23,8 @@ export default defineConfig({
       CLOUDINARY_URL: '',
       // Tests never send real email; codes go to the test outbox (src/modules/email/email.service.ts).
       RESEND_API_KEY: '',
+      // Fixed, so the Vercel Cron route can be tested (tests/daily-tasks.test.ts).
+      CRON_SECRET: 'test-cron-secret-1234',
       // Tests never reach Google; they use a fake checker (tests/google-auth.test.ts).
       GOOGLE_CLIENT_IDS: '',
     },

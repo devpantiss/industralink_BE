@@ -10,6 +10,12 @@ export async function reportJob(req: Request, res: Response) {
   res.status(201).json({ ok: true });
 }
 
+export async function reportChat(req: Request, res: Response) {
+  const input = reportJobSchema.parse(req.body ?? {});
+  await reports.reportChat(currentUser(req), parseId(req.params.applicationId, 'Chat'), input);
+  res.status(201).json({ ok: true });
+}
+
 export async function list(req: Request, res: Response) {
   const { status } = reportListSchema.parse(req.query);
   res.json(await reports.listReports(status));

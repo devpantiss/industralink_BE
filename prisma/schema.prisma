@@ -481,6 +481,7 @@ model Application {
   offer        Offer?
   conversation Conversation?
   messages     Message[]
+  reports      JobReport[]
 
   @@unique([jobId, workerId]) /// one application per job
   @@index([workerId])
@@ -625,23 +626,29 @@ model Notification {
 // ─────────────────────── Admin and safety ───────────────────────
 
 model JobReport {
-  id           String       @id @default(uuid()) @db.Uuid
-  jobId        String       @db.Uuid
-  reporterId   String?      @db.Uuid
-  reason       String /// asks_money | fake | wrong_details | unsafe | other
-  details      String?
-  status       ReportStatus @default(open)
-  resolvedById String?      @db.Uuid
-  resolvedAt   DateTime?
-  resolvedNote String?
-  createdAt    DateTime     @default(now())
+  id            String       @id @default(uuid()) @db.Uuid
+  jobId         String       @db.Uuid
+  reporterId    String?      @db.Uuid
+  reason        String /// asks_money | fake | wrong_details | unsafe | other
+  details       String?
+  /// Set when a worker reports a chat (not only the job). Admins can't open chats,
+  /// so the report keeps a copy of the last messages: [{ from, name, text, at }].
+  applicationId String?      @db.Uuid
+  chatCopy      Json?
+  status        ReportStatus @default(open)
+  resolvedById  String?      @db.Uuid
+  resolvedAt    DateTime?
+  resolvedNote  String?
+  createdAt     DateTime     @default(now())
 
-  job        Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  reporter   User? @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
-  resolvedBy User? @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  reporter    User?        @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy  User?        @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([jobId])
+  @@index([applicationId])
   @@map("job_reports")
 }
 
