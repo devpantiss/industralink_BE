@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { notFound } from '../../lib/errors.js';
+import { stateFromName } from '../../lib/states.js';
 import { parseId } from '../../lib/validation.js';
 import { currentUser } from '../../middleware/auth.js';
 import { setUserStatus } from '../users/user.service.js';
@@ -7,11 +8,13 @@ import { toUserDto } from '../users/user.mapper.js';
 import { recordAudit } from './audit.service.js';
 import * as adminJobs from './admin-jobs.service.js';
 import * as adminUsers from './admin-users.service.js';
+import { getGeoStats, getStateStats } from './geo-stats.service.js';
 import { listActivity } from './activity-log.service.js';
 import * as platform from './platform-settings.service.js';
 import {
   adminJobListSchema,
   decideVerificationSchema,
+  geoStatsSchema,
   listVerificationsSchema,
   platformSettingsSchema,
   removeJobSchema,
@@ -77,4 +80,17 @@ export async function getSettings(_req: Request, res: Response) {
 export async function updateSettings(req: Request, res: Response) {
   const changes = platformSettingsSchema.parse(req.body ?? {});
   res.json(await platform.updatePlatformSettings(currentUser(req).id, changes));
+}
+
+/** India map: every state with its numbers, the unknown place and the totals. */
+export async function geoStats(req: Request, res: Response) {
+  res.json(await getGeoStats(geoStatsSchema.parse(req.query)));
+}
+
+/** Side panel for one state. The name may be written as in the list or by an old name ("Orissa"). */
+export async function stateStats(req: Request, res: Response) {
+  const filters = geoStatsSchema.parse(req.query);
+  const state = stateFromName(String(req.params.state ?? ''));
+  if (!state) throw notFound('State not found.');
+  res.json(await getStateStats(filters, state));
 }

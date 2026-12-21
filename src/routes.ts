@@ -4,6 +4,7 @@ import { settingsRouter } from './modules/settings/settings.routes.js';
 import {
   adminJobsRouter,
   adminPlatformRouter,
+  adminStatsRouter,
   adminUsersRouter,
   userImpactRouter,
   verificationRouter,
@@ -99,6 +100,7 @@ admin.use('/verifications', verificationRouter);
 admin.use('/jobs', adminJobsRouter);
 admin.use('/users', adminUsersRouter);
 admin.use('/user-impact', userImpactRouter);
+admin.use('/stats', adminStatsRouter);
 admin.use('/reports', adminReportsRouter);
 admin.use('/support', adminSupportRouter);
 apiRouter.use('/admin', admin);

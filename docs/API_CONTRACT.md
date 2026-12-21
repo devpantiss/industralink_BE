@@ -287,3 +287,17 @@ Address: `ws://<host>/ws` (`wss://` on the live server), same port as the API. W
 Close codes: `4001` log in again (logged out, blocked, session ended – don't retry) · `4003` admins (don't retry) · `4008` no login in time · `4029` more than 10 connections for one person. Anything else: reconnect after 1 s, 2 s, 5 s, 10 s, 30 s…, then reload the chats (or use `?after=`), so nothing is missed.
 
 The server pings every 30 s and checks the session again; logging out or blocking closes the connection at once. Browsers from sites not in `CORS_ORIGINS` are refused. The phone app sends no origin or the API's own address (React Native adds it), which is allowed; it must still log in.
+
+## India map stats (Dec 2026, admins only)
+
+| Method | Path                      | Query                                                                                                                      | Returns                                                                                                                                           | Notable errors                                        |
+| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| GET    | `/admin/stats/geo`        | `from?`, `to?` (YYYY-MM-DD, India days, both included), `trade?`, `sector?`, `jobs?` (`open` default \| `all`), `refresh?` | `{ asOf, filters, ratioMinWorkers, totals, states[36], unknown }`                                                                                 | 422 (bad date, start after end, unknown trade/sector) |
+| GET    | `/admin/stats/geo/:state` | same as above                                                                                                              | `{ state, asOf, filters, counts, jobsPer100Workers, tradesWanted, tradesAvailable, topCities, topCompanies, pay, pfEsi, gender, signupsByMonth }` | 404 (not a state; old names like "Orissa" work)       |
+
+- Each state row: `workers, companies, verifiedCompanies, jobs, openings, applications, hires, jobsPer100Workers`. All 36 states are always listed (zeros included), in the order of `STATE_NAMES`.
+- `unknown`: rows with no state or a state not in the list, so `totals` = all states + unknown. `totals.peopleHired` counts each hired worker once.
+- `jobsPer100Workers` is `null` when the state has fewer than `ratioMinWorkers` (10) workers.
+- What counts (plan M0.3): workers not deleted or blocked; companies not blocked; jobs open now (or every published one with `jobs=all`) from approved, unblocked companies; jobs, applications and hires are placed at the work site, companies at their address.
+- `pay.averageMonthly`: daily pay × 26; jobs with no pay are left out (`null` when none show pay). `signupsByMonth`: last 12 months in India time, ignores `from`/`to`.
+- Answers are kept for 5 minutes per set of filters; `refresh=true` gets fresh numbers. Only totals, never names of workers.

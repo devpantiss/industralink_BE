@@ -30,3 +30,9 @@ export const adminPlatformRouter = Router();
 adminPlatformRouter.get('/audit', admin.activityLog);
 adminPlatformRouter.get('/settings', admin.getSettings);
 adminPlatformRouter.patch('/settings', admin.updateSettings);
+
+/** Mounted at /api/v1/admin/stats (admins only): numbers for the India map. */
+export const adminStatsRouter = Router();
+
+adminStatsRouter.get('/geo', admin.geoStats);
+adminStatsRouter.get('/geo/:state', admin.stateStats);
