@@ -1,6 +1,7 @@
 import { prisma } from '../../db/prisma.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { stateFromName } from '../../lib/states.js';
 import { companyIdOf } from '../companies/company.service.js';
 import { openJobWhere } from '../jobs/job.queries.js';
 import { addNotifications, pushNotifications } from '../notifications/notification.service.js';
@@ -81,8 +82,12 @@ export async function searchTalent(hr: User, params: TalentSearchInput) {
 
   if (!params.city) return (await find({}, TALENT_LIMIT)).map(toTalentDto);
 
+  // "Orissa" or "ओडिशा" also finds workers saved as Odisha.
+  const state = stateFromName(params.city);
   const local = await find(
-    { OR: [{ city: contains(params.city) }, { state: contains(params.city) }] },
+    {
+      OR: [{ city: contains(params.city) }, { state: contains(params.city) }, ...(state ? [{ state }] : [])],
+    },
     TALENT_LIMIT,
   );
   const left = TALENT_LIMIT - local.length;

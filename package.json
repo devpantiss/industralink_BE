@@ -26,7 +26,8 @@
     "postinstall": "prisma generate",
     "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
     "push:test": "tsx --env-file-if-exists=.env scripts/push-test.ts",
-    "daily": "tsx --env-file-if-exists=.env scripts/daily.ts"
+    "daily": "tsx --env-file-if-exists=.env scripts/daily.ts",
+    "states:clean": "tsx --env-file-if-exists=.env scripts/clean-states.ts"
   },
   "dependencies": {
     "@ably/pubsub-server": "^3.3.0",

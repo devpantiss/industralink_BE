@@ -1,5 +1,6 @@
 import { prisma } from '../../db/prisma.js';
 import { conflict } from '../../lib/errors.js';
+import { fillState } from '../../lib/states.js';
 import { deleteFile } from '../files/storage.js';
 import { storeImageFromDataUrl } from '../files/upload.js';
 import { resolveTrade } from './custom-trade.js';
@@ -42,6 +43,7 @@ export async function updateWorkerProfile(userId: string, input: UpdateWorkerPro
   }
 
   const before = await prisma.workerProfile.upsert({ where: { userId }, create: { userId }, update: {} });
+  const pincode = fields.pincode === undefined ? before.pincode : fields.pincode;
   const tradeFields = resolveTrade({ trade, customTrade }, before);
   const photoKey = await resolvePhoto(userId, photoUrl);
 
@@ -56,7 +58,11 @@ export async function updateWorkerProfile(userId: string, input: UpdateWorkerPro
         data: {
           ...fields,
           ...tradeFields,
-          ...(location !== undefined && { city: location?.city ?? null, state: location?.state ?? null }),
+          ...(location !== undefined && {
+            city: location?.city ?? null,
+            // No state chosen: take it from the city or pincode when they are certain.
+            state: location ? fillState(location.state, location.city, pincode) : null,
+          }),
           ...(dob !== undefined && { dob: dob ? new Date(dob) : null }),
           ...(photoKey !== undefined && { photoKey }),
         },

@@ -67,7 +67,7 @@ describe('creating and editing jobs', () => {
     [{ trade: 'astronaut' }, 'trade'],
     [{ payMin: 30000, payMax: 20000 }, 'Minimum pay'],
     [{ payMin: null, payMax: null }, 'pay range'],
-    [{ location: { city: 'Rourkela', state: '' } }, 'state'],
+    [{ location: { city: 'Small Village', state: '' } }, 'state'],
     [{ jobType: 'walk_in' }, 'walk-in'],
     [{ deadline: '2020-01-01' }, 'last date'],
     [{ allowCalls: true }, 'HR number'],

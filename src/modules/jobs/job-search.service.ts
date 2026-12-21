@@ -2,6 +2,7 @@ import { prisma } from '../../db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { WORKING_DAYS_PER_MONTH } from '../../lib/catalog.js';
 import { notFound } from '../../lib/errors.js';
+import { stateFromName } from '../../lib/states.js';
 import { toPublicJobDto, toWorkerJobDto, type JobWithCompany } from './job.mapper.js';
 import { applicantCounts, openJobWhere, viewableJobWhere, workerJobExtras } from './job.queries.js';
 import type { JobSearchInput } from './job.schemas.js';
@@ -15,6 +16,12 @@ const spellings = (word: string) => [
   ...new Set([word, word.toUpperCase(), word.charAt(0).toUpperCase() + word.slice(1)]),
 ];
 
+/** A place typed in search also finds the state by its old name or in Hindi/Odia: "Orissa", "ओडिशा". */
+const stateMatch = (text: string): Prisma.JobWhereInput[] => {
+  const state = stateFromName(text);
+  return state ? [{ state }] : [];
+};
+
 /** Every word must match somewhere: "welder odisha" finds welder jobs in Odisha. */
 function textFilter(q: string): Prisma.JobWhereInput[] {
   return q
@@ -23,6 +30,7 @@ function textFilter(q: string): Prisma.JobWhereInput[] {
     .filter(Boolean)
     .map((word) => ({
       OR: [
+        ...stateMatch(word),
         { title: contains(word) },
         { trade: contains(word) },
         { sector: contains(word) },
@@ -53,7 +61,11 @@ function minPayFilter(monthly: number): Prisma.JobWhereInput {
 function searchWhere(params: JobSearchInput): Prisma.JobWhereInput {
   const filters: Prisma.JobWhereInput[] = [openJobWhere()];
   if (params.q) filters.push(...textFilter(params.q));
-  if (params.city) filters.push({ OR: [{ city: contains(params.city) }, { state: contains(params.city) }] });
+  if (params.city) {
+    filters.push({
+      OR: [{ city: contains(params.city) }, { state: contains(params.city) }, ...stateMatch(params.city)],
+    });
+  }
   if (params.trade) filters.push({ trade: params.trade });
   if (params.sector) filters.push({ sector: params.sector });
   if (params.shift) filters.push({ shift: params.shift });

@@ -15,3 +15,6 @@ src/generated
 uploads
 .test-uploads
 .vercel
+
+# Reports from npm run states:clean (row ids and typed places)
+state-cleanup-*.csv

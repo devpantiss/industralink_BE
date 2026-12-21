@@ -1,6 +1,7 @@
 import { prisma } from '../../db/prisma.js';
 import type { Company, User } from '../../generated/prisma/client.js';
 import { AppError, notFound } from '../../lib/errors.js';
+import { fillState } from '../../lib/states.js';
 import { deleteFile } from '../files/storage.js';
 import { storeDocument, storeImageFromDataUrl } from '../files/upload.js';
 import { toCompanyDocumentDto, toCompanyDto } from './company.mapper.js';
@@ -45,6 +46,7 @@ export async function updateCompany(companyId: string, input: UpdateCompanyInput
   const before = await prisma.company.findUnique({ where: { id: companyId } });
   if (!before) throw notFound('Company not found.');
 
+  const pincode = fields.pincode === undefined ? before.pincode : fields.pincode;
   const sectorFields = resolveSector({ sector, customSector }, before);
   const logoKey = await resolveLogo(companyId, logoUrl);
   const sendBackForReview =
@@ -58,7 +60,11 @@ export async function updateCompany(companyId: string, input: UpdateCompanyInput
         data: {
           ...fields,
           ...sectorFields,
-          ...(location !== undefined && { city: location?.city ?? null, state: location?.state ?? null }),
+          ...(location !== undefined && {
+            city: location?.city ?? null,
+            // No state chosen: take it from the city or pincode when they are certain.
+            state: location ? fillState(location.state, location.city, pincode) : null,
+          }),
           ...(logoKey !== undefined && { logoKey }),
           ...(sendBackForReview && { verification: 'pending', rejectionReason: null, verifiedAt: null }),
         },

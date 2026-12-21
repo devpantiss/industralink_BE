@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { notFound } from './errors.js';
 import { normalizeIndianPhone } from './phone.js';
+import { findState, isNoState } from './states.js';
 
 /** Trims text; an empty string becomes null (= clear the field). */
 const emptyToNull = (value: unknown) => {
@@ -69,9 +70,34 @@ export const optionalInt = (min: number, max: number) =>
     )
     .optional();
 
+/**
+ * A state typed or picked in the apps, saved as its proper name: "orissa", "OD" and "ओडिशा" give "Odisha".
+ * "", "Other" and "N/A" give null (no state). Text that names no known state is an error,
+ * so only real state names reach the database (see lib/states.ts).
+ */
+export const stateText = z
+  .string()
+  .trim()
+  .max(80, 'Keep this under 80 characters.')
+  .transform((value, ctx) => {
+    if (isNoState(value)) return null;
+    const state = findState(value);
+    if (!state) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `We could not find the state "${value}". Choose it from the list.`,
+      });
+      return z.NEVER;
+    }
+    return state;
+  });
+
+/** Optional state; "" or null clears it. */
+export const optionalState = z.preprocess(emptyToNull, stateText.nullable()).optional();
+
 /** City + state, as the apps send it: { city, state }. */
 export const optionalLocation = z
-  .object({ city: optionalText(80), state: optionalText(80) })
+  .object({ city: optionalText(80), state: optionalState })
   .nullable()
   .optional();
 

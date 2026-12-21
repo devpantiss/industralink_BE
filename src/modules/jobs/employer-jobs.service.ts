@@ -1,6 +1,7 @@
 import { prisma } from '../../db/prisma.js';
 import { Prisma, type JobStatus } from '../../generated/prisma/client.js';
 import { conflict, forbidden, invalid, notFound } from '../../lib/errors.js';
+import { fillState } from '../../lib/states.js';
 import { toJobDto } from './job.mapper.js';
 import { applicantCounts } from './job.queries.js';
 import { checkJobRules, ensureCanPublish, type JobRuleState } from './job.rules.js';
@@ -17,6 +18,17 @@ function toJobData<T extends UpdateJobInput>(input: T) {
     ...(walkIn !== undefined && { walkIn: walkIn ?? Prisma.DbNull }),
     ...(deadline !== undefined && { deadline: toDate(deadline) }),
   };
+}
+
+/**
+ * A job sent with a city but no state gets the state of that city, or of its pincode, when certain:
+ * "Rourkela" gives Odisha. `savedPincode` is used when the pincode is not part of this change.
+ */
+function withState<T extends UpdateJobInput>(input: T, savedPincode: string | null): T {
+  if (!input.location || input.location.state) return input;
+  const pincode = input.pincode === undefined ? savedPincode : input.pincode;
+  const state = fillState(null, input.location.city, pincode) ?? '';
+  return { ...input, location: { ...input.location, state } };
 }
 
 type RuleFields = Omit<JobRuleState, 'status'>;
@@ -95,7 +107,8 @@ export async function getEmployerJob(companyId: string, jobId: string) {
   return toJobDto(job, counts(job.id));
 }
 
-export async function createJob(companyId: string, userId: string, input: CreateJobInput) {
+export async function createJob(companyId: string, userId: string, form: CreateJobInput) {
+  const input = withState(form, null);
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) throw notFound('Company not found.');
 
@@ -120,8 +133,9 @@ export async function createJob(companyId: string, userId: string, input: Create
   return jobResponse(job.id);
 }
 
-export async function updateJob(companyId: string, jobId: string, changes: UpdateJobInput) {
+export async function updateJob(companyId: string, jobId: string, form: UpdateJobInput) {
   const job = await findOwnJob(companyId, jobId);
+  const changes = withState(form, job.pincode);
   const nextStatus = changes.status ?? job.status;
   const publishing = nextStatus === 'active' && job.status !== 'active';
 

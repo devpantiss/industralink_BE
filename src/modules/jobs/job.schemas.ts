@@ -19,6 +19,7 @@ import {
   optionalPincode,
   optionalText,
   queryFlag,
+  stateText,
   textList,
 } from '../../lib/validation.js';
 
@@ -43,7 +44,8 @@ const jobFields = z.object({
   sector: z.enum(SECTORS, 'Choose an industry.'),
   location: z.object({
     city: z.string().trim().min(1, 'Add the city of the work site.').max(80),
-    state: z.string().trim().max(80).default(''),
+    // '' until chosen: a draft may have no state, publishing needs one (job.rules.ts).
+    state: z.preprocess((value) => value ?? '', stateText).transform((state) => state ?? ''),
   }),
   siteName: optionalText(100),
   address: optionalText(300),
