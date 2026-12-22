@@ -100,7 +100,7 @@ describe('who can be found', () => {
         gender: 'male',
         expectedPay: 20000,
       },
-      { email: `${word}@worker.demo` },
+      { email: `${word}@gmail.com` },
     );
     const [row] = (await search()).body;
     expect(Object.keys(row).sort()).toEqual(
@@ -122,7 +122,7 @@ describe('who can be found', () => {
       ].sort(),
     );
     const text = JSON.stringify(row);
-    for (const secret of [w.phone!, w.phone!.slice(3), '@worker.demo', 'Lane 4', '759122', '1990']) {
+    for (const secret of [w.phone!, w.phone!.slice(3), '@gmail.com', 'Lane 4', '759122', '1990']) {
       expect(text).not.toContain(secret);
     }
   });

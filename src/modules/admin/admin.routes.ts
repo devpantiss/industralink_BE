@@ -35,4 +35,10 @@ adminPlatformRouter.patch('/settings', admin.updateSettings);
 export const adminStatsRouter = Router();
 
 adminStatsRouter.get('/geo', admin.geoStats);
+adminStatsRouter.get('/impact', admin.impactStats);
+adminStatsRouter.get('/districts', admin.districtStats);
+adminStatsRouter.get('/towns', admin.townStats);
+adminStatsRouter.get('/flows', admin.flowStats);
 adminStatsRouter.get('/geo/:state', admin.stateStats);
+adminStatsRouter.get('/trades', admin.tradeOverview);
+adminStatsRouter.get('/trades/:trade', admin.tradeDetail);

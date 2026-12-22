@@ -3,20 +3,27 @@ import { chatsChanged } from '../messages/chat-events.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { toJobDto } from '../jobs/job.mapper.js';
-import { applicantCounts } from '../jobs/job.queries.js';
+import { applicantCounts, openJobWhere } from '../jobs/job.queries.js';
+import type { AdminJobListInput } from './admin.schemas.js';
 import { addNotifications, pushNotifications } from '../notifications/notification.service.js';
 import { recordAudit } from './audit.service.js';
 
 /** All published and closed jobs (drafts are private to the company). Matches `AdminJobRow`. */
-export async function listJobsForAdmin({ q, status }: { q?: string; status?: 'active' | 'closed' }) {
-  const where: Prisma.JobWhereInput = { status: status ?? { not: 'draft' } };
+export async function listJobsForAdmin({ q, status, state }: AdminJobListInput) {
+  const and: Prisma.JobWhereInput[] = [
+    status === 'open' ? openJobWhere() : { status: status ?? { not: 'draft' } },
+  ];
+  if (state) and.push({ state });
   if (q) {
-    where.OR = [
-      { title: { contains: q, mode: 'insensitive' } },
-      { city: { contains: q, mode: 'insensitive' } },
-      { company: { name: { contains: q, mode: 'insensitive' } } },
-    ];
+    and.push({
+      OR: [
+        { title: { contains: q, mode: 'insensitive' } },
+        { city: { contains: q, mode: 'insensitive' } },
+        { company: { name: { contains: q, mode: 'insensitive' } } },
+      ],
+    });
   }
+  const where: Prisma.JobWhereInput = { AND: and };
 
   const jobs = await prisma.job.findMany({
     where,

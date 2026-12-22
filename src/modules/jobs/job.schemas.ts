@@ -19,6 +19,7 @@ import {
   optionalPincode,
   optionalText,
   queryFlag,
+  optionalDistrict,
   stateText,
   textList,
 } from '../../lib/validation.js';
@@ -46,6 +47,8 @@ const jobFields = z.object({
     city: z.string().trim().min(1, 'Add the city of the work site.').max(80),
     // '' until chosen: a draft may have no state, publishing needs one (job.rules.ts).
     state: z.preprocess((value) => value ?? '', stateText).transform((state) => state ?? ''),
+    /** Odisha only for now; filled from the city when it is certain. */
+    district: optionalDistrict,
   }),
   siteName: optionalText(100),
   address: optionalText(300),

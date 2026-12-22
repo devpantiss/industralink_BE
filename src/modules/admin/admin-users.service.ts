@@ -8,12 +8,13 @@ const LIST_LIMIT = 300;
 
 const contains = (text: string) => ({ contains: text, mode: 'insensitive' as const });
 
-async function listWorkers({ q, status }: UserListInput) {
+async function listWorkers({ q, status, state }: UserListInput) {
   const digits = q?.replace(/\D/g, '');
   const where: Prisma.UserWhereInput = {
     role: 'worker',
     deletedAt: null,
     status,
+    ...(state && { workerProfile: { state } }),
     ...(q && {
       OR: [
         { name: contains(q) },
@@ -40,25 +41,28 @@ async function listWorkers({ q, status }: UserListInput) {
 }
 
 /** Employers are listed by company: the company name, its HR email and verification. */
-async function listEmployers({ q, status }: UserListInput) {
+async function listEmployers({ q, status, state }: UserListInput) {
   const where: Prisma.UserWhereInput = {
     role: 'employer',
     deletedAt: null,
     // A blocked company counts as blocked even if the HR user itself is not.
     ...(status === 'blocked' && { OR: [{ status: 'blocked' }, { company: { status: 'blocked' } }] }),
     ...(status && status !== 'blocked' && { status, company: { status: { not: 'blocked' } } }),
-    ...(q && {
-      AND: [
-        {
-          OR: [
-            { name: contains(q) },
-            { email: contains(q) },
-            { company: { name: contains(q) } },
-            { company: { city: contains(q) } },
-          ],
-        },
-      ],
-    }),
+    AND: [
+      ...(state ? [{ company: { state } }] : []),
+      ...(q
+        ? [
+            {
+              OR: [
+                { name: contains(q) },
+                { email: contains(q) },
+                { company: { name: contains(q) } },
+                { company: { city: contains(q) } },
+              ],
+            },
+          ]
+        : []),
+    ],
   };
   const users = await prisma.user.findMany({
     where,

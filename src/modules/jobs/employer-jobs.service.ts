@@ -2,6 +2,7 @@ import { prisma } from '../../db/prisma.js';
 import { Prisma, type JobStatus } from '../../generated/prisma/client.js';
 import { conflict, forbidden, invalid, notFound } from '../../lib/errors.js';
 import { fillState } from '../../lib/states.js';
+import { resolveDistrict } from '../../lib/districts.js';
 import { toJobDto } from './job.mapper.js';
 import { applicantCounts } from './job.queries.js';
 import { checkJobRules, ensureCanPublish, type JobRuleState } from './job.rules.js';
@@ -10,15 +11,26 @@ import type { CreateJobInput, UpdateJobInput } from './job.schemas.js';
 const toDate = (date: string | null) => (date ? new Date(date) : null);
 
 /** Form fields -> database columns. Fields that were not sent stay undefined (= unchanged). */
-function toJobData<T extends UpdateJobInput>(input: T) {
+function toJobData<T extends UpdateJobInput>(input: T, saved?: SavedPlace | null) {
   const { location, walkIn, deadline, ...fields } = input;
   return {
     ...fields,
-    ...(location && { city: location.city, state: location.state }),
+    ...(location && {
+      city: location.city,
+      state: location.state,
+      district: resolveDistrict({
+        state: location.state,
+        district: location.district,
+        city: location.city,
+        saved,
+      }),
+    }),
     ...(walkIn !== undefined && { walkIn: walkIn ?? Prisma.DbNull }),
     ...(deadline !== undefined && { deadline: toDate(deadline) }),
   };
 }
+
+type SavedPlace = { city: string | null; state: string | null; district: string | null };
 
 /**
  * A job sent with a city but no state gets the state of that city, or of its pincode, when certain:
@@ -158,7 +170,7 @@ export async function updateJob(companyId: string, jobId: string, form: UpdateJo
 
   await prisma.job.update({
     where: { id: job.id },
-    data: { ...toJobData(changes), ...(publishing && !job.postedAt && { postedAt: new Date() }) },
+    data: { ...toJobData(changes, job), ...(publishing && !job.postedAt && { postedAt: new Date() }) },
   });
   return jobResponse(job.id);
 }

@@ -47,7 +47,7 @@ export async function createEmployer(company: { verification?: 'pending' | 'appr
 }
 
 export async function adminUser() {
-  return prisma.user.findUniqueOrThrow({ where: { email: 'admin@industrialink.demo' } });
+  return prisma.user.findUniqueOrThrow({ where: { email: 'admin@industrialink.in' } });
 }
 
 /** Logs in through dev login and returns the Authorization header. */

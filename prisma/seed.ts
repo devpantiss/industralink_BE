@@ -7,8 +7,8 @@
  * and chats. All companies, people and phone numbers are made up.
  *
  * Demo logins (every account's password is DEMO_PASSWORD below):
- *   worker ramesh.kumar@worker.demo, HR hr@konark.demo, admin admin@industrialink.demo.
- * Workers' emails are their name: firstname.lastname@worker.demo.
+ *   worker ramesh.kumar@gmail.com, HR hr@konarkengineering.in, admin admin@industrialink.in.
+ * Workers' emails are their name: firstname.lastname@gmail.com.
  */
 import 'dotenv/config';
 import { prisma } from '../src/db/prisma.js';
@@ -20,6 +20,7 @@ import type {
   User,
 } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/password.js';
+import { SAMPLE_PREFIX } from '../src/lib/sample-accounts.js';
 import { previewOf } from '../src/modules/messages/message.mapper.js';
 import { assertLocalDatabase, wipe } from './local-data.js';
 
@@ -27,7 +28,7 @@ import { assertLocalDatabase, wipe } from './local-data.js';
 const DEMO_PASSWORD = 'demo1234';
 let passwordHash = '';
 
-const workerEmail = (name: string) => `${name.toLowerCase().replace(/\s+/g, '.')}@worker.demo`;
+const workerEmail = (name: string) => `${name.toLowerCase().replace(/\s+/g, '.')}@gmail.com`;
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
@@ -376,7 +377,7 @@ async function main() {
     data: {
       role: 'admin',
       name: 'Neha Kapoor',
-      email: 'admin@industrialink.demo',
+      email: 'admin@industrialink.in',
       passwordHash,
       emailVerifiedAt: daysAgo(200),
       onboarded: true,
@@ -398,7 +399,7 @@ async function main() {
     hr: {
       name: 'Pradeep Mohanty',
       designation: 'HR Manager',
-      email: 'hr@konark.demo',
+      email: 'hr@konarkengineering.in',
       phone: '+919000000001',
     },
     sites: ['Fabrication Shop 1', 'Power Plant', 'Main Gate Workshop'],
@@ -419,7 +420,7 @@ async function main() {
     hr: {
       name: 'Sunita Rath',
       designation: 'HR Executive',
-      email: 'hr@westcoast.demo',
+      email: 'hr@westcoastports.in',
       phone: '+919000000002',
     },
     sites: ['Berth 4', 'Ship Repair Yard', 'Container Yard'],
@@ -440,7 +441,7 @@ async function main() {
     hr: {
       name: 'Bikash Pradhan',
       designation: 'Personnel Officer',
-      email: 'hr@angulminerals.demo',
+      email: 'hr@angulmineralworks.in',
       phone: '+919000000004',
     },
     sites: ['Pit 2', 'Mine Substation', 'Site Office'],
@@ -462,7 +463,7 @@ async function main() {
     hr: {
       name: 'Raju Nayak',
       designation: 'Proprietor',
-      email: 'hr@kalinganagar.demo',
+      email: 'hr@kalinganagarmanpower.in',
       phone: '+919000000003',
     },
     hiringType: 'agency',
@@ -1095,7 +1096,7 @@ async function main() {
       {
         userId: kalinganagar.hr.id,
         name: kalinganagar.hr.name,
-        contact: 'hr@kalinganagar.demo',
+        contact: 'hr@kalinganagarmanpower.in',
         role: 'employer',
         topic: 'Company verification',
         message: 'We signed up two days ago. How long does company approval take?',
@@ -1148,6 +1149,10 @@ async function main() {
       },
     ],
   });
+
+  // Every account here is made up but its email looks real: mark them all, so Google sign-in
+  // and emailed codes never reach whoever really owns those addresses (lib/sample-accounts.ts).
+  await prisma.$executeRaw`UPDATE "users" SET "googleId" = ${SAMPLE_PREFIX} || "id"::text WHERE "googleId" IS NULL`;
 
   const counts = {
     users: await prisma.user.count(),

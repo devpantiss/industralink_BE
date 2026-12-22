@@ -120,7 +120,7 @@ describe('PATCH /worker/profile', () => {
     const res = await request(app)
       .patch('/api/v1/worker/profile')
       .set(auth)
-      .send({ email: 'hr@konark.demo' });
+      .send({ email: 'hr@konarkengineering.in' });
     expect(res.status).toBe(409);
   });
 

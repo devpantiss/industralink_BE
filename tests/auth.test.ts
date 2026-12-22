@@ -43,7 +43,7 @@ describe('basics', () => {
     const res = await request(app)
       .post('/api/v1/auth/dev-login')
       .set('Content-Type', 'text/plain')
-      .send('{ "email": "admin@industrialink.demo" }');
+      .send('{ "email": "admin@industrialink.in" }');
     expect(res.status).toBe(415);
     expect(res.body.code).toBe('NOT_JSON');
     expect(res.body.message).toContain('raw → choose JSON');
@@ -61,10 +61,10 @@ describe('basics', () => {
 
 describe('dev login', () => {
   it('logs in an employer by email and returns token + safe user', async () => {
-    const res = await request(app).post('/api/v1/auth/dev-login').send({ email: 'HR@konark.demo' });
+    const res = await request(app).post('/api/v1/auth/dev-login').send({ email: 'HR@konarkengineering.in' });
     expect(res.status).toBe(200);
     expect(res.body.token).toEqual(expect.any(String));
-    expect(res.body.user).toMatchObject({ role: 'employer', email: 'hr@konark.demo', status: 'active' });
+    expect(res.body.user).toMatchObject({ role: 'employer', email: 'hr@konarkengineering.in', status: 'active' });
     expect(res.body.user.companyId).toEqual(expect.any(String));
     expect(res.body.user).not.toHaveProperty('passwordHash');
   });
@@ -80,7 +80,7 @@ describe('dev login', () => {
     expect(none.status).toBe(422);
     const two = await request(app)
       .post('/api/v1/auth/dev-login')
-      .send({ email: 'hr@konark.demo', phone: '9876543210' });
+      .send({ email: 'hr@konarkengineering.in', phone: '9876543210' });
     expect(two.status).toBe(422);
   });
 
@@ -123,14 +123,14 @@ describe('requireAuth', () => {
   });
 
   it('GET /auth/me returns the logged-in user', async () => {
-    const token = await loginAs({ email: 'admin@industrialink.demo' });
+    const token = await loginAs({ email: 'admin@industrialink.in' });
     const res = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ role: 'admin', name: 'Neha Kapoor' });
   });
 
   it('logout ends the session immediately', async () => {
-    const token = await loginAs({ email: 'hr@westcoast.demo' });
+    const token = await loginAs({ email: 'hr@westcoastports.in' });
     const auth = { Authorization: `Bearer ${token}` };
     expect((await request(app).post('/api/v1/auth/logout').set(auth)).status).toBe(200);
     const res = await request(app).get('/api/v1/auth/me').set(auth);
@@ -152,7 +152,7 @@ describe('requireAuth', () => {
 
 describe('requireRole', () => {
   it('lets an admin in', async () => {
-    const token = await loginAs({ email: 'admin@industrialink.demo' });
+    const token = await loginAs({ email: 'admin@industrialink.in' });
     const res = await request(app).get('/api/v1/test/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
   });

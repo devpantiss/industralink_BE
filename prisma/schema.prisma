@@ -275,6 +275,8 @@ model WorkerProfile {
   languages           String[]
   city                String?
   state               String?
+  /// Odisha only for now (plan M7), one of the 30 district names
+  district            String?
   address             String?
   pincode             String?
   willingToRelocate   Boolean   @default(false)
@@ -417,6 +419,8 @@ model Job {
   requirements     String[]
   city             String
   state            String
+  /// Odisha only for now (plan M7), one of the 30 district names
+  district         String?
   siteName         String?
   address          String?
   pincode          String?

@@ -27,7 +27,9 @@ export function toWorkerProfileDto(profile: WorkerProfileRecord) {
     skills: profile.skills,
     languages: profile.languages,
     location:
-      profile.city || profile.state ? { city: profile.city ?? '', state: profile.state ?? '' } : undefined,
+      profile.city || profile.state
+        ? { city: profile.city ?? '', state: profile.state ?? '', district: orUndefined(profile.district) }
+        : undefined,
     address: orUndefined(profile.address),
     pincode: orUndefined(profile.pincode),
     willingToRelocate: profile.willingToRelocate,

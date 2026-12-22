@@ -5,6 +5,7 @@ import type { User } from '../../generated/prisma/client.js';
 import { AppError, invalid } from '../../lib/errors.js';
 import { codeEmail, type CodePurpose } from '../email/code-email.js';
 import { sendEmail } from '../email/email.service.js';
+import { isSampleAccount } from '../../lib/sample-accounts.js';
 
 /**
  * 6-digit email codes for workers and HR: confirm the email after sign-up, and reset a
@@ -24,6 +25,8 @@ const locked = () => invalid('Too many wrong tries. Ask for a new code.', 'CODE_
 /** Makes a new code and emails it. Returns how long to wait before another can be sent. */
 export async function sendEmailCode(user: User, purpose: CodePurpose): Promise<{ resendInSeconds: number }> {
   if (!user.email) throw invalid('This account has no email address.', 'NO_EMAIL');
+  // Made-up accounts with real-looking emails: never write to whoever owns the address.
+  if (isSampleAccount(user)) throw invalid('This account can’t receive emails.', 'NO_EMAIL');
 
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
   const recent = await prisma.emailCode.findMany({
@@ -31,7 +34,9 @@ export async function sendEmailCode(user: User, purpose: CodePurpose): Promise<{
     orderBy: { createdAt: 'desc' },
     select: { createdAt: true },
   });
-  const wait = recent[0] ? Math.ceil(RESEND_SECONDS - (Date.now() - recent[0].createdAt.getTime()) / 1000) : 0;
+  const wait = recent[0]
+    ? Math.ceil(RESEND_SECONDS - (Date.now() - recent[0].createdAt.getTime()) / 1000)
+    : 0;
   if (wait > 0) {
     throw new AppError(429, 'WAIT_TO_RESEND', `Please wait ${wait} seconds before asking for a new code.`);
   }
@@ -52,7 +57,16 @@ export async function sendEmailCode(user: User, purpose: CodePurpose): Promise<{
     },
   });
   try {
-    await sendEmail(codeEmail({ to: user.email, name: user.name, code, purpose, minutes: CODE_MINUTES, forWorker: user.role === 'worker' }));
+    await sendEmail(
+      codeEmail({
+        to: user.email,
+        name: user.name,
+        code,
+        purpose,
+        minutes: CODE_MINUTES,
+        forWorker: user.role === 'worker',
+      }),
+    );
   } catch (error) {
     // Not sent, so it must not count against the wait or the hourly limit.
     await prisma.emailCode.delete({ where: { id: row.id } });
@@ -84,6 +98,9 @@ export async function useEmailCode(user: User, purpose: CodePurpose, code: strin
   }
 
   // Use it once only, even if two requests arrive together.
-  const used = await prisma.emailCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
+  const used = await prisma.emailCode.updateMany({
+    where: { id: row.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
   if (!used.count) throw expired();
 }

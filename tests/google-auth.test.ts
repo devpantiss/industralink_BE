@@ -244,7 +244,10 @@ describe('POST /auth/google', () => {
       const { token } = googlePerson({ email: admin.email! });
       const res = await google({ idToken: token, role: 'employer' }).expect(403);
       expect(res.body.code).toBe('GOOGLE_NOT_FOR_ADMIN');
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).googleId).toBeNull();
+      // Not linked: the id stays what it was (the seed's hidden sample mark).
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).googleId).toBe(
+        admin.googleId,
+      );
     });
 
     it('an email already linked to another Google account', async () => {

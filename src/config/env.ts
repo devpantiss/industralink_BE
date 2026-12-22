@@ -119,6 +119,16 @@ const envSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
+  /** Sites allowed to read the public counter (/public/reach) from a browser. Empty = CORS_ORIGINS. */
+  LANDING_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
   /** Push notifications through Firebase. Without it, push is off and everything else works. */
   FIREBASE_SERVICE_ACCOUNT: firebaseKey,
   /** Google sign-in. Without it, "Sign in with Google" answers "not available" and everything else works. */

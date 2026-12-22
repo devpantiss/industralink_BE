@@ -46,7 +46,7 @@ describe('worker profile state', () => {
   it('"Other" (older phone apps) takes the state from a known city', async () => {
     const res = await save({ location: { city: 'Rourkela', state: 'Other' } });
     expect(res.status).toBe(200);
-    expect(res.body.location).toEqual({ city: 'Rourkela', state: 'Odisha' });
+    expect(res.body.location).toEqual({ city: 'Rourkela', state: 'Odisha', district: 'Sundargarh' });
   });
 
   it('no state and an unknown town: from the pincode sent with it', async () => {
@@ -145,7 +145,7 @@ describe('job state', () => {
   it('saves the proper name', async () => {
     const res = await create(jobInput({ location: { city: 'Rourkela', state: 'orissa' } }));
     expect(res.status).toBe(201);
-    expect(res.body.location).toEqual({ city: 'Rourkela', state: 'Odisha' });
+    expect(res.body.location).toEqual({ city: 'Rourkela', state: 'Odisha', district: 'Sundargarh' });
   });
 
   it('publishes with no state when the city is known', async () => {

@@ -1,6 +1,25 @@
 import { z } from 'zod';
 import { SECTORS, TRADES } from '../../lib/catalog.js';
+import { stateFromName } from '../../lib/states.js';
 import { blankToUndefined, optionalText, queryFlag } from '../../lib/validation.js';
+
+/** A state from the list (old names like "Orissa" work), for the admin list filters. */
+const listState = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .max(80)
+    .transform((text, ctx) => {
+      const state = stateFromName(text);
+      if (!state) {
+        ctx.addIssue({ code: 'custom', message: 'Choose a state from the list.' });
+        return z.NEVER;
+      }
+      return state;
+    })
+    .optional(),
+);
 
 // ── Company verification ──
 
@@ -24,8 +43,13 @@ export type DecideVerificationInput = z.infer<typeof decideVerificationSchema>;
 
 export const adminJobListSchema = z.object({
   q: z.preprocess(blankToUndefined, z.string().trim().max(100).optional()),
-  status: z.preprocess(blankToUndefined, z.enum(['active', 'closed']).optional()),
+  /** open = what the map counts as open: active, last date not passed, company approved. */
+  status: z.preprocess(blankToUndefined, z.enum(['active', 'open', 'closed']).optional()),
+  /** The job's work site, as on the map. */
+  state: listState,
 });
+
+export type AdminJobListInput = z.infer<typeof adminJobListSchema>;
 
 export const removeJobSchema = z.object({
   reason: z
@@ -47,6 +71,8 @@ export const userListSchema = z.object({
   role: z.preprocess(blankToUndefined, z.enum(['worker', 'employer']).default('worker')),
   q: z.preprocess(blankToUndefined, z.string().trim().max(80).optional()),
   status: z.preprocess(blankToUndefined, z.enum(['active', 'pending', 'blocked']).optional()),
+  /** The worker's state, or the company's address state. */
+  state: listState,
 });
 
 export type UserListInput = z.infer<typeof userListSchema>;

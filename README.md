@@ -81,7 +81,7 @@ Full details (bodies, answers, errors): `docs/API_CONTRACT.md`. All paths below 
 
 Dev login (one-tap demo logins for building the apps) is **not available in production**.
 
-Demo logins: `admin@industrialink.demo`, `hr@konark.demo`, `hr@westcoast.demo`, worker phone `9876543210`.
+Demo logins: `admin@industrialink.in`, `hr@konarkengineering.in`, `hr@westcoastports.in`, worker phone `9876543210`.
 
 ## Testing
 

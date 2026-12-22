@@ -15,6 +15,7 @@ import type {
   SignupWorkerInput,
 } from './auth.schemas.js';
 import { assertRoleTab } from './role-tab.js';
+import { isSampleAccount } from '../../lib/sample-accounts.js';
 import { RESEND_SECONDS, sendEmailCode, useEmailCode } from './email-code.service.js';
 import { revokeAllSessions, revokeOtherSessions, startSession, type SessionMeta } from './session.service.js';
 
@@ -55,7 +56,9 @@ export async function sendConfirmEmailCode(user: User) {
 export async function confirmEmail(user: User, code: string) {
   if (user.emailVerifiedAt) return toUserDto(user);
   await useEmailCode(user, 'verify_email', code);
-  return toUserDto(await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }));
+  return toUserDto(
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }),
+  );
 }
 
 // ── Forgot password (workers and HR) ──
@@ -65,7 +68,11 @@ export async function confirmEmail(user: User, code: string) {
  * Blocked and deleted accounts get no code.
  */
 const canReset = (user: User | null): user is User =>
-  !!user && (user.role === 'worker' || user.role === 'employer') && user.status !== 'blocked' && !user.deletedAt;
+  !!user &&
+  (user.role === 'worker' || user.role === 'employer') &&
+  user.status !== 'blocked' &&
+  !user.deletedAt &&
+  !isSampleAccount(user);
 
 /**
  * Emails a reset code. The answer is the same whether or not the email has an account,

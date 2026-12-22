@@ -6,6 +6,9 @@
  *
  * Writes every change and every row it could not match to state-cleanup-<time>.csv,
  * so the unmatched ones can be fixed by hand. Running it again changes nothing.
+ *
+ * Then the districts (plan M7.1): Odisha rows get their district from the town when certain.
+ * In a dry run this looks at the states as saved now, so run it again after --apply.
  */
 import 'dotenv/config';
 import { writeFileSync } from 'node:fs';
@@ -16,6 +19,7 @@ import {
   planStateCleanup,
   type StateChange,
 } from '../src/modules/maintenance/state-cleanup.js';
+import { applyDistrictFill, planDistrictFill } from '../src/modules/maintenance/district-fill.js';
 
 const apply = process.argv.includes('--apply');
 
@@ -61,6 +65,20 @@ try {
   } else {
     console.warn('\nNothing to save.');
   }
+
+  // Districts, after the states are right.
+  const districts = await planDistrictFill();
+  const filled = districts.filter((d) => d.to).length;
+  console.warn(
+    `\nDistricts: ${filled} to fill from the town, ${districts.length - filled} to clear (not in Odisha).`,
+  );
+  for (const d of districts.slice(0, 20)) {
+    console.warn(
+      `  ${d.table.padEnd(6)} ${JSON.stringify(d.city)}: ${JSON.stringify(d.from)} → ${JSON.stringify(d.to)}`,
+    );
+  }
+  if (districts.length > 20) console.warn(`  … and ${districts.length - 20} more`);
+  if (apply && districts.length) console.warn(`Saved ${await applyDistrictFill(districts)} districts.`);
 } finally {
   await prisma.$disconnect();
 }

@@ -16,6 +16,7 @@ import {
   jobCandidatesRouter,
   workerApplicationsRouter,
 } from './modules/applications/application.routes.js';
+import { publicReachRouter } from './modules/admin/public-reach.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { companyDirectoryRouter } from './modules/companies/company-directory.routes.js';
 import { companyRouter } from './modules/companies/company.routes.js';
@@ -49,6 +50,7 @@ apiRouter.use('/auth', authRouter);
 // Public pages (no login): shared job links and the landing site.
 apiRouter.use('/public/jobs', publicJobsRouter);
 apiRouter.use('/public/feed', publicFeedRouter);
+apiRouter.use('/public/reach', publicReachRouter);
 
 // Scheduled work (Vercel Cron). Guarded by CRON_SECRET, not by a login.
 apiRouter.use('/internal', maintenanceRouter);

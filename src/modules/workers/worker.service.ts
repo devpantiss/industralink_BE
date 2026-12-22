@@ -1,6 +1,7 @@
 import { prisma } from '../../db/prisma.js';
 import { conflict } from '../../lib/errors.js';
 import { fillState } from '../../lib/states.js';
+import { resolveDistrict } from '../../lib/districts.js';
 import { deleteFile } from '../files/storage.js';
 import { storeImageFromDataUrl } from '../files/upload.js';
 import { resolveTrade } from './custom-trade.js';
@@ -31,6 +32,21 @@ async function resolvePhoto(userId: string, photoUrl: string | null | undefined)
   return undefined;
 }
 
+/** City, state and district to save. Missing state or district is filled from the city when certain. */
+function placeFields(
+  location: UpdateWorkerProfileInput['location'],
+  pincode: string | null | undefined,
+  before: { city: string | null; state: string | null; district: string | null },
+) {
+  if (!location) return { city: null, state: null, district: null };
+  const state = fillState(location.state, location.city, pincode);
+  return {
+    city: location.city ?? null,
+    state,
+    district: resolveDistrict({ state, district: location.district, city: location.city, saved: before }),
+  };
+}
+
 export async function updateWorkerProfile(userId: string, input: UpdateWorkerProfileInput) {
   const { name, email, location, dob, photoUrl, workHistory, trade, customTrade, ...fields } = input;
 
@@ -58,11 +74,7 @@ export async function updateWorkerProfile(userId: string, input: UpdateWorkerPro
         data: {
           ...fields,
           ...tradeFields,
-          ...(location !== undefined && {
-            city: location?.city ?? null,
-            // No state chosen: take it from the city or pincode when they are certain.
-            state: location ? fillState(location.state, location.city, pincode) : null,
-          }),
+          ...(location !== undefined && placeFields(location, pincode, before)),
           ...(dob !== undefined && { dob: dob ? new Date(dob) : null }),
           ...(photoKey !== undefined && { photoKey }),
         },
